@@ -1,0 +1,55 @@
+intent_version: "1.0"
+metadata: {name: stp-security}
+target: {vendor: cisco, os_family: ios-xe}
+scope:
+  resources:
+    - {resource_id: interfaces.mgmt0, mode: merged}
+    - {resource_id: interfaces.uplink1, mode: merged, field_semantics: {allowed_vlans: replace}}
+    - {resource_id: interfaces.access1, mode: merged}
+    - {resource_id: vlans.100, mode: merged}
+    - {resource_id: stp, mode: merged}
+    - {resource_id: dhcp_snooping, mode: merged}
+    - {resource_id: arp_inspection, mode: merged}
+    - {resource_id: copp, mode: merged}
+interfaces:
+  - id: mgmt0
+    native_name: GigabitEthernet0/0
+    type: management
+    management: true
+    mode: routed
+    ipv4_addresses: ["192.168.10.2/24"]
+  - id: uplink1
+    native_name: GigabitEthernet1/0/1
+    type: physical
+    mode: trunk
+    allowed_vlans: [100]
+    stp_root_guard: true
+  - id: access1
+    native_name: GigabitEthernet1/0/2
+    type: physical
+    mode: access
+    access_vlan: 100
+    stp_portfast: true
+    stp_bpdu_guard: true
+    storm_control: {broadcast_level_percent: 10.0, multicast_level_percent: 20.0, action: shutdown}
+vlans:
+  - {id: 100, name: users}
+stp:
+  enabled: true
+  mode: rapid_pvst
+  priority: 4096
+  priority_vlans: [100]
+  portfast_default: false
+  bpdu_guard_default: true
+dhcp_snooping:
+  enabled: true
+  vlans: [100]
+  trusted_interface_ids: [uplink1]
+arp_inspection:
+  enabled: true
+  vlans: [100]
+  trusted_interface_ids: [uplink1]
+  validate_checks: [src_mac, dst_mac, ip]
+copp:
+  enabled: true
+  policy_name: COPP-POLICY

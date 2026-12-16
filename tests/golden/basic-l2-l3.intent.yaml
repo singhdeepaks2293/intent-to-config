@@ -1,0 +1,44 @@
+intent_version: "1.0"
+metadata: {name: basic-l2-l3}
+target: {vendor: cisco, os_family: ios-xe, version_range: ">=17.9", platform_profile: catalyst-9300}
+scope:
+  resources:
+    - {resource_id: system, mode: merged}
+    - {resource_id: interfaces.mgmt0, mode: merged}
+    - {resource_id: interfaces.access1, mode: merged}
+    - {resource_id: interfaces.uplink1, mode: merged, field_semantics: {allowed_vlans: replace}}
+    - {resource_id: vlans.100, mode: merged}
+    - {resource_id: vlans.200, mode: merged}
+    - {resource_id: interfaces.svi100, mode: merged}
+    - {resource_id: static_routes.default, mode: merged}
+system:
+  hostname: branch-sw-01
+interfaces:
+  - id: mgmt0
+    native_name: GigabitEthernet0/0
+    type: management
+    management: true
+    mode: routed
+    ipv4_addresses: ["192.168.10.2/24"]
+  - id: access1
+    native_name: GigabitEthernet1/0/2
+    type: physical
+    mode: access
+    access_vlan: 100
+    description: user port
+  - id: uplink1
+    native_name: GigabitEthernet1/0/1
+    type: physical
+    mode: trunk
+    allowed_vlans: [100, 200]
+    native_vlan: 1
+  - id: svi100
+    native_name: Vlan100
+    type: svi
+    mode: routed
+    ipv4_addresses: ["10.0.100.1/24"]
+vlans:
+  - {id: 100, name: users, svi_interface_id: svi100}
+  - {id: 200, name: voice}
+static_routes:
+  - {id: default, prefix: 0.0.0.0/0, next_hop: 192.168.10.1}

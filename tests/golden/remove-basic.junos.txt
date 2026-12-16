@@ -1,0 +1,6 @@
+delete routing-options static route 0.0.0.0/0 next-hop 192.168.10.1
+delete vlans users l3-interface
+delete interfaces irb unit 100
+delete interfaces ge-0/0/2 unit 0
+set interfaces ge-0/0/2 disable
+delete vlans users

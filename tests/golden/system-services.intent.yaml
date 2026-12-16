@@ -1,0 +1,26 @@
+intent_version: "1.0"
+metadata: {name: system-services}
+target: {vendor: cisco, os_family: ios-xe}
+scope:
+  resources:
+    - {resource_id: system, mode: merged}
+    - {resource_id: interfaces.mgmt0, mode: merged}
+system:
+  hostname: core-sw-01
+  domain_name: example.local
+  dns_servers: ["10.0.0.53", "10.0.0.54"]
+  ntp_servers: ["10.0.0.123"]
+  syslog_servers: ["10.0.0.200"]
+  snmp_community_ref: {ref: "vault://network/snmp/community", required_format: plaintext_at_apply}
+  users:
+    - name: netops
+      privilege: 15
+      secret_ref: {ref: "vault://network/users/netops", required_format: plaintext_at_apply}
+  aaa: {enabled: true, authentication_login: tacacs, authorization_exec: true}
+interfaces:
+  - id: mgmt0
+    native_name: GigabitEthernet0/0
+    type: management
+    management: true
+    mode: routed
+    ipv4_addresses: ["192.168.10.2/24"]

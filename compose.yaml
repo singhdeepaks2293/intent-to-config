@@ -1,0 +1,23 @@
+# Single line up (key required: container bind is non-loopback):
+#   INTENT_API_KEYS=change-me-long-random docker compose up --build
+services:
+  api:
+    build: .
+    environment:
+      INTENT_API_KEYS: "${INTENT_API_KEYS:?set INTENT_API_KEYS}"
+      INTENT_API_RATE_LIMIT_PER_MINUTE: "${INTENT_API_RATE_LIMIT_PER_MINUTE:-120}"
+      INTENT_API_MAX_REQUEST_BYTES: "${INTENT_API_MAX_REQUEST_BYTES:-4194304}"
+      INTENT_API_MAX_BASELINE_BYTES: "${INTENT_API_MAX_BASELINE_BYTES:-2000000}"
+    ports:
+      # Loopback only on the host. Put a TLS reverse proxy in front for
+      # anything beyond this machine; plain HTTP is not claimed safe.
+      - "127.0.0.1:8000:8000"
+    # App binds 0.0.0.0 inside the container (Dockerfile); the host
+    # publish above is loopback-only. Read-only root + tmpfs /tmp
+    # (HOME/cache live there); bytecode writing is disabled in image.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true

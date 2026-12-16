@@ -1,0 +1,39 @@
+vrf definition mgmt-vrf
+ description management
+ rd 65000:1
+ address-family ipv4
+ exit-address-family
+!
+vrf definition TENANT-A
+ description tenant A
+ rd 65000:100
+ address-family ipv4
+ exit-address-family
+!
+vlan 100
+ name tenant-a-users
+!
+interface GigabitEthernet0/0
+ no switchport
+ vrf forwarding mgmt-vrf
+ ip address 192.168.10.2 255.255.255.0
+ no shutdown
+!
+interface TenGigabitEthernet1/1/1
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk allowed vlan 100
+ mtu 9216
+ no shutdown
+!
+interface Vlan100
+ vrf forwarding TENANT-A
+ ip address 10.0.100.1 255.255.255.0
+ ipv6 address 2001:db8:100::1/64
+ no shutdown
+!
+ip routing
+ipv6 unicast-routing
+!
+ip route vrf TENANT-A 0.0.0.0 0.0.0.0 10.0.100.254 10
+!

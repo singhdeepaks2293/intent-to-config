@@ -1,0 +1,50 @@
+vlan 100
+   name users
+!
+ip arp inspection vlan 100
+!
+ip dhcp snooping
+ip dhcp snooping vlan 100
+!
+spanning-tree mode rapid-pvst
+spanning-tree vlan 100 priority 4096
+!
+interface Port-Channel1
+!
+errdisable detect cause storm-control
+interface Ethernet2
+   switchport mode access
+   switchport access vlan 100
+   storm-control broadcast level 10
+   spanning-tree portfast
+   spanning-tree bpduguard enable
+   no shutdown
+!
+interface Ethernet3
+   channel-group 1 mode active
+   no shutdown
+!
+interface Ethernet4
+   channel-group 1 mode active
+   no shutdown
+!
+interface Management1
+   ip address 192.168.10.2/24
+   no shutdown
+!
+interface Ethernet1
+   switchport mode trunk
+   switchport trunk allowed vlan 100
+   spanning-tree guard root
+   ip dhcp snooping trust
+   ip arp inspection trust
+   no shutdown
+!
+interface Vlan100
+   ip address 10.0.100.1/24
+   no shutdown
+!
+ip routing
+!
+ip route 0.0.0.0/0 192.168.10.1
+!

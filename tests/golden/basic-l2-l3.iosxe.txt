@@ -1,0 +1,34 @@
+vlan 100
+ name users
+!
+vlan 200
+ name voice
+!
+interface GigabitEthernet1/0/2
+ description user port
+ switchport mode access
+ switchport access vlan 100
+ no shutdown
+!
+interface GigabitEthernet0/0
+ no switchport
+ ip address 192.168.10.2 255.255.255.0
+ no shutdown
+!
+interface GigabitEthernet1/0/1
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk allowed vlan 100,200
+ switchport trunk native vlan 1
+ no shutdown
+!
+interface Vlan100
+ ip address 10.0.100.1 255.255.255.0
+ no shutdown
+!
+ip routing
+!
+ip route 0.0.0.0 0.0.0.0 192.168.10.1
+!
+hostname branch-sw-01
+!

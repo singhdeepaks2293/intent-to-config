@@ -1,0 +1,12 @@
+set interfaces fxp0 unit 0 family inet address 192.168.10.2/24
+set system host-name core-sw-01
+set system domain-name example.local
+set system name-server 10.0.0.53
+set system name-server 10.0.0.54
+set system ntp server 10.0.0.123
+set system syslog host 10.0.0.200 any any
+set snmp community {{secret-ref:vault://network/snmp/community}} authorization read-only
+set system login user netops class super-user
+set system login user netops authentication plain-text-password {{secret-ref:vault://network/users/netops}}
+set system authentication-order tacplus
+set system authentication-order password

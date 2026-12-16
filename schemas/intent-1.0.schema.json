@@ -1,0 +1,1517 @@
+{
+  "$defs": {
+    "AaaAuthMethod": {
+      "enum": [
+        "local",
+        "tacacs",
+        "radius"
+      ],
+      "title": "AaaAuthMethod",
+      "type": "string"
+    },
+    "AaaConfig": {
+      "additionalProperties": false,
+      "description": "AAA skeleton (full AAA depth is P3). Renderers must keep a local\nfallback or flag self-lockout risk (Plan v2 section 7).",
+      "properties": {
+        "authentication_login": {
+          "$ref": "#/$defs/AaaAuthMethod",
+          "default": "local"
+        },
+        "authorization_exec": {
+          "default": false,
+          "title": "Authorization Exec",
+          "type": "boolean"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "title": "AaaConfig",
+      "type": "object"
+    },
+    "ArpInspectionConfig": {
+      "additionalProperties": false,
+      "description": "Dynamic ARP Inspection.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "trusted_interface_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Trusted Interface Ids",
+          "type": "array"
+        },
+        "validate_checks": {
+          "items": {
+            "$ref": "#/$defs/DaiValidate"
+          },
+          "title": "Validate Checks",
+          "type": "array"
+        },
+        "vlans": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Vlans",
+          "type": "array"
+        }
+      },
+      "title": "ArpInspectionConfig",
+      "type": "object"
+    },
+    "CoppConfig": {
+      "additionalProperties": false,
+      "description": "Control-plane policing skeleton: attach an externally-defined\npolicy-map by name. Class-map/policy-map authoring is not modeled yet;\nrenderers declare this partial and refuse enabled-without-policy.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "policy_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Policy Name"
+        }
+      },
+      "title": "CoppConfig",
+      "type": "object"
+    },
+    "DaiValidate": {
+      "enum": [
+        "src_mac",
+        "dst_mac",
+        "ip"
+      ],
+      "title": "DaiValidate",
+      "type": "string"
+    },
+    "DhcpSnoopingConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "trusted_interface_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Trusted Interface Ids",
+          "type": "array"
+        },
+        "vlans": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Vlans",
+          "type": "array"
+        }
+      },
+      "title": "DhcpSnoopingConfig",
+      "type": "object"
+    },
+    "Encapsulation": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/EncapsulationAction",
+          "default": "none"
+        },
+        "vlan_id": {
+          "maximum": 4094,
+          "minimum": 1,
+          "title": "Vlan Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "vlan_id"
+      ],
+      "title": "Encapsulation",
+      "type": "object"
+    },
+    "EncapsulationAction": {
+      "enum": [
+        "none",
+        "push",
+        "pop",
+        "swap"
+      ],
+      "title": "EncapsulationAction",
+      "type": "string"
+    },
+    "ExternalReference": {
+      "additionalProperties": false,
+      "description": "An object that exists on the device but is NOT owned by this intent.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ReferenceAction",
+          "default": "reference"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "description": "e.g. vrf, vlan, prefix-list",
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "native_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Native Name"
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "title": "ExternalReference",
+      "type": "object"
+    },
+    "FieldSemantics": {
+      "enum": [
+        "replace",
+        "additive",
+        "merge-list",
+        "delete-absent"
+      ],
+      "title": "FieldSemantics",
+      "type": "string"
+    },
+    "Interface": {
+      "additionalProperties": false,
+      "description": "Canonical resource identity: stable id + optional vendor-native name.",
+      "properties": {
+        "access_vlan": {
+          "anyOf": [
+            {
+              "maximum": 4094,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Access Vlan"
+        },
+        "allowed_vlans": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Allowed Vlans",
+          "type": "array"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "encapsulation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Encapsulation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "ipv4_addresses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ipv4 Addresses",
+          "type": "array"
+        },
+        "ipv6_addresses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ipv6 Addresses",
+          "type": "array"
+        },
+        "lag_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lag Id"
+        },
+        "management": {
+          "default": false,
+          "title": "Management",
+          "type": "boolean"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InterfaceMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mtu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mtu"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "native_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Native Name"
+        },
+        "native_vlan": {
+          "anyOf": [
+            {
+              "maximum": 4094,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Native Vlan"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Id"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InterfaceRole"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "storm_control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StormControl"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "stp_bpdu_filter": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stp Bpdu Filter"
+        },
+        "stp_bpdu_guard": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stp Bpdu Guard"
+        },
+        "stp_portfast": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stp Portfast"
+        },
+        "stp_root_guard": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stp Root Guard"
+        },
+        "type": {
+          "$ref": "#/$defs/InterfaceType",
+          "default": "physical"
+        },
+        "vrf_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vrf Id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Interface",
+      "type": "object"
+    },
+    "InterfaceMode": {
+      "enum": [
+        "access",
+        "trunk",
+        "routed"
+      ],
+      "title": "InterfaceMode",
+      "type": "string"
+    },
+    "InterfaceRole": {
+      "description": "Operator-declared role, for self-lockout/danger analysis only.\n\nNo renderer emits config from role, and no heuristic infers it from\ndescriptions or names: if it is not declared, it is unknown.",
+      "enum": [
+        "management",
+        "uplink",
+        "access"
+      ],
+      "title": "InterfaceRole",
+      "type": "string"
+    },
+    "InterfaceType": {
+      "enum": [
+        "physical",
+        "subinterface",
+        "svi",
+        "lag",
+        "loopback",
+        "tunnel",
+        "management"
+      ],
+      "title": "InterfaceType",
+      "type": "string"
+    },
+    "L3L4Filter": {
+      "additionalProperties": false,
+      "properties": {
+        "default_action": {
+          "default": "deny",
+          "enum": [
+            "permit",
+            "deny"
+          ],
+          "title": "Default Action",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "l3l4_filter",
+          "default": "l3l4_filter",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "L3L4Filter",
+      "type": "object"
+    },
+    "LacpMode": {
+      "enum": [
+        "active",
+        "passive",
+        "on"
+      ],
+      "title": "LacpMode",
+      "type": "string"
+    },
+    "Lag": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "lacp_mode": {
+          "$ref": "#/$defs/LacpMode",
+          "default": "active"
+        },
+        "member_interface_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Member Interface Ids",
+          "type": "array"
+        },
+        "native_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Native Name"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Lag",
+      "type": "object"
+    },
+    "LocalUser": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "privilege": {
+          "anyOf": [
+            {
+              "maximum": 15,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Privilege"
+        },
+        "secret_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecretReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "LocalUser",
+      "type": "object"
+    },
+    "ManagedResource": {
+      "additionalProperties": false,
+      "description": "One resource (or field set) this intent owns, and how to reconcile it.\n\nresource_id is a canonical path such as ``interfaces.eth1`` or\n``vlans.100``. ``fields`` declares field-partial ownership: when set,\nonly those fields are owned. When omitted, the whole resource is\nowned -- unless ``field_semantics`` names specific fields, which is\nalso treated as field-partial for destructive modes (fail closed:\nthe scope named specific fields, so a whole-resource reset would\ndestroy configuration outside the declared scope; see ADR 0002).\nDeclaring ``fields`` covering every configurable field of the\nresource is explicit whole-resource ownership.\nfield_semantics overrides per field, e.g.\n``{\"allowed_vlans\": \"replace\"}`` for trunk lists that replace rather\nthan add on several platforms.",
+      "properties": {
+        "field_semantics": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldSemantics"
+          },
+          "title": "Field Semantics",
+          "type": "object"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fields"
+        },
+        "mode": {
+          "$ref": "#/$defs/ReconciliationMode",
+          "default": "merged"
+        },
+        "resource_id": {
+          "minLength": 1,
+          "title": "Resource Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "resource_id"
+      ],
+      "title": "ManagedResource",
+      "type": "object"
+    },
+    "ManagedScope": {
+      "additionalProperties": false,
+      "properties": {
+        "resources": {
+          "items": {
+            "$ref": "#/$defs/ManagedResource"
+          },
+          "title": "Resources",
+          "type": "array"
+        }
+      },
+      "title": "ManagedScope",
+      "type": "object"
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "object"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Metadata",
+      "type": "object"
+    },
+    "Mtu": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/MtuKind"
+        },
+        "value": {
+          "maximum": 65535,
+          "minimum": 64,
+          "title": "Value",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value",
+        "kind"
+      ],
+      "title": "Mtu",
+      "type": "object"
+    },
+    "MtuKind": {
+      "enum": [
+        "l2_frame",
+        "ip_mtu"
+      ],
+      "title": "MtuKind",
+      "type": "string"
+    },
+    "NatPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "nat_policy",
+          "default": "nat_policy",
+          "title": "Kind",
+          "type": "string"
+        },
+        "nat_type": {
+          "default": "source",
+          "enum": [
+            "source",
+            "destination",
+            "twice"
+          ],
+          "title": "Nat Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "NatPolicy",
+      "type": "object"
+    },
+    "ReconciliationMode": {
+      "enum": [
+        "merged",
+        "replaced",
+        "overridden",
+        "deleted"
+      ],
+      "title": "ReconciliationMode",
+      "type": "string"
+    },
+    "ReferenceAction": {
+      "enum": [
+        "reference",
+        "preserve"
+      ],
+      "title": "ReferenceAction",
+      "type": "string"
+    },
+    "RoutingPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "default_action": {
+          "enum": [
+            "permit",
+            "deny"
+          ],
+          "title": "Default Action",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "routing_policy",
+          "default": "routing_policy",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "default_action"
+      ],
+      "title": "RoutingPolicy",
+      "type": "object"
+    },
+    "SecretFormat": {
+      "enum": [
+        "plaintext_at_apply",
+        "ios_type_9",
+        "junos_dollar_9",
+        "vendor_hash"
+      ],
+      "title": "SecretFormat",
+      "type": "string"
+    },
+    "SecretReference": {
+      "additionalProperties": false,
+      "description": "Typed pointer to a secret. The compiler never resolves it.",
+      "properties": {
+        "ref": {
+          "description": "e.g. vault://network/aaa/primary",
+          "pattern": "^[a-z][a-z0-9+.-]*://\\S+$",
+          "title": "Ref",
+          "type": "string"
+        },
+        "required_format": {
+          "$ref": "#/$defs/SecretFormat",
+          "default": "plaintext_at_apply"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "title": "SecretReference",
+      "type": "object"
+    },
+    "SecurityPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "default_action": {
+          "default": "deny",
+          "enum": [
+            "permit",
+            "deny"
+          ],
+          "title": "Default Action",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "security_policy",
+          "default": "security_policy",
+          "title": "Kind",
+          "type": "string"
+        },
+        "zones": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Zones",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "SecurityPolicy",
+      "type": "object"
+    },
+    "StaticRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "distance": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Distance"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "interface_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interface Id"
+        },
+        "next_hop": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Hop"
+        },
+        "prefix": {
+          "title": "Prefix",
+          "type": "string"
+        },
+        "vrf_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vrf Id"
+        }
+      },
+      "required": [
+        "id",
+        "prefix"
+      ],
+      "title": "StaticRoute",
+      "type": "object"
+    },
+    "StormControl": {
+      "additionalProperties": false,
+      "description": "Per-interface storm-control levels, percent of bandwidth (0-100).",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/StormControlAction",
+          "default": "none"
+        },
+        "broadcast_level_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Broadcast Level Percent"
+        },
+        "multicast_level_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Multicast Level Percent"
+        },
+        "unicast_level_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unicast Level Percent"
+        }
+      },
+      "title": "StormControl",
+      "type": "object"
+    },
+    "StormControlAction": {
+      "enum": [
+        "none",
+        "shutdown",
+        "trap"
+      ],
+      "title": "StormControlAction",
+      "type": "string"
+    },
+    "StpConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "bpdu_filter_default": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bpdu Filter Default"
+        },
+        "bpdu_guard_default": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bpdu Guard Default"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StpMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "portfast_default": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Portfast Default"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "maximum": 61440,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Priority"
+        },
+        "priority_vlans": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Priority Vlans",
+          "type": "array"
+        }
+      },
+      "title": "StpConfig",
+      "type": "object"
+    },
+    "StpMode": {
+      "enum": [
+        "rapid_pvst",
+        "pvst",
+        "mst"
+      ],
+      "title": "StpMode",
+      "type": "string"
+    },
+    "SystemConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "aaa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AaaConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "dns_servers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Dns Servers",
+          "type": "array"
+        },
+        "domain_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Domain Name"
+        },
+        "hostname": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hostname"
+        },
+        "ntp_servers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ntp Servers",
+          "type": "array"
+        },
+        "snmp_community_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecretReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "syslog_servers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Syslog Servers",
+          "type": "array"
+        },
+        "users": {
+          "items": {
+            "$ref": "#/$defs/LocalUser"
+          },
+          "title": "Users",
+          "type": "array"
+        }
+      },
+      "title": "SystemConfig",
+      "type": "object"
+    },
+    "TargetProfile": {
+      "additionalProperties": false,
+      "description": "Capability key: vendor/os/version/platform/persona (Plan v2 section 5).",
+      "properties": {
+        "os_family": {
+          "minLength": 1,
+          "title": "Os Family",
+          "type": "string"
+        },
+        "persona": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Persona"
+        },
+        "platform_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Platform Profile"
+        },
+        "vendor": {
+          "minLength": 1,
+          "title": "Vendor",
+          "type": "string"
+        },
+        "version_range": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version Range"
+        }
+      },
+      "required": [
+        "vendor",
+        "os_family"
+      ],
+      "title": "TargetProfile",
+      "type": "object"
+    },
+    "Vlan": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maximum": 4094,
+          "minimum": 1,
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "svi_interface_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Svi Interface Id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Vlan",
+      "type": "object"
+    },
+    "Vrf": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "route_distinguisher": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Route Distinguisher"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Vrf",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "arp_inspection": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ArpInspectionConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "copp": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CoppConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "dhcp_snooping": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DhcpSnoopingConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "extensions": {
+      "additionalProperties": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Extensions",
+      "type": "object"
+    },
+    "external_references": {
+      "items": {
+        "$ref": "#/$defs/ExternalReference"
+      },
+      "title": "External References",
+      "type": "array"
+    },
+    "intent_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Intent Version",
+      "type": "string"
+    },
+    "interfaces": {
+      "items": {
+        "$ref": "#/$defs/Interface"
+      },
+      "title": "Interfaces",
+      "type": "array"
+    },
+    "lags": {
+      "items": {
+        "$ref": "#/$defs/Lag"
+      },
+      "title": "Lags",
+      "type": "array"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "policies": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "l3l4_filter": "#/$defs/L3L4Filter",
+            "nat_policy": "#/$defs/NatPolicy",
+            "routing_policy": "#/$defs/RoutingPolicy",
+            "security_policy": "#/$defs/SecurityPolicy"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/L3L4Filter"
+          },
+          {
+            "$ref": "#/$defs/SecurityPolicy"
+          },
+          {
+            "$ref": "#/$defs/NatPolicy"
+          },
+          {
+            "$ref": "#/$defs/RoutingPolicy"
+          }
+        ]
+      },
+      "title": "Policies",
+      "type": "array"
+    },
+    "scope": {
+      "$ref": "#/$defs/ManagedScope"
+    },
+    "static_routes": {
+      "items": {
+        "$ref": "#/$defs/StaticRoute"
+      },
+      "title": "Static Routes",
+      "type": "array"
+    },
+    "stp": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StpConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "system": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SystemConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "target": {
+      "$ref": "#/$defs/TargetProfile"
+    },
+    "vlans": {
+      "items": {
+        "$ref": "#/$defs/Vlan"
+      },
+      "title": "Vlans",
+      "type": "array"
+    },
+    "vrfs": {
+      "items": {
+        "$ref": "#/$defs/Vrf"
+      },
+      "title": "Vrfs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "metadata",
+    "target"
+  ],
+  "title": "IntentDocument",
+  "type": "object"
+}

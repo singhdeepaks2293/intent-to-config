@@ -1,0 +1,29 @@
+intent_version: "1.0"
+metadata: {name: lag}
+target: {vendor: cisco, os_family: ios-xe}
+scope:
+  resources:
+    - {resource_id: interfaces.mgmt0, mode: merged}
+    - {resource_id: lags.po1, mode: merged}
+    - {resource_id: interfaces.member1, mode: merged}
+    - {resource_id: interfaces.member2, mode: merged}
+    - {resource_id: vlans.100, mode: merged}
+interfaces:
+  - id: mgmt0
+    native_name: GigabitEthernet0/0
+    type: management
+    management: true
+    mode: routed
+    ipv4_addresses: ["192.168.10.2/24"]
+  - id: member1
+    native_name: GigabitEthernet1/0/1
+    type: physical
+    lag_id: po1
+  - id: member2
+    native_name: GigabitEthernet1/0/2
+    type: physical
+    lag_id: po1
+vlans:
+  - {id: 100, name: users}
+lags:
+  - {id: po1, native_name: Port-channel1, member_interface_ids: [member1, member2], lacp_mode: active}

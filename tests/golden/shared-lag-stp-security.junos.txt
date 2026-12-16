@@ -1,0 +1,27 @@
+set vlans users vlan-id 100
+set vlans users l3-interface irb.100
+set vlans users forwarding-options dhcp-security arp-inspection
+set vlans users forwarding-options dhcp-security group trusted overrides trusted
+set vlans users forwarding-options dhcp-security group trusted interface ge-0/0/1.0
+set vlans users forwarding-options dhcp-security
+set protocols rstp bridge-priority 4k
+set chassis aggregated-devices ethernet device-count 1
+set interfaces ae1 aggregated-ether-options lacp active
+set interfaces ge-0/0/2 unit 0 family ethernet-switching interface-mode access
+set interfaces ge-0/0/2 unit 0 family ethernet-switching vlan members users
+set forwarding-options storm-control-profiles storm-access1 all bandwidth-percentage 10
+set forwarding-options storm-control-profiles storm-access1 all no-multicast
+set forwarding-options storm-control-profiles storm-access1 all no-unknown-unicast
+set forwarding-options storm-control-profiles storm-access1 action-shutdown
+set interfaces ge-0/0/2 unit 0 family ethernet-switching storm-control storm-access1
+set protocols rstp interface ge-0/0/2.0 edge
+set protocols rstp bpdu-block-on-edge
+set interfaces ge-0/0/3 ether-options 802.3ad ae1
+set interfaces ge-0/0/4 ether-options 802.3ad ae1
+set interfaces fxp0 unit 0 family inet address 192.168.10.2/24
+set interfaces ge-0/0/1 unit 0 family ethernet-switching interface-mode trunk
+delete interfaces ge-0/0/1 unit 0 family ethernet-switching vlan members
+set interfaces ge-0/0/1 unit 0 family ethernet-switching vlan members users
+set protocols rstp interface ge-0/0/1.0 no-root-port
+set interfaces irb unit 100 family inet address 10.0.100.1/24
+set routing-options static route 0.0.0.0/0 next-hop 192.168.10.1

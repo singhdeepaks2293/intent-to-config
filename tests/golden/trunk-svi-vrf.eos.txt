@@ -1,0 +1,37 @@
+vrf instance mgmt-vrf
+   description management
+   rd 65000:1
+!
+vrf instance TENANT-A
+   description tenant A
+   rd 65000:100
+!
+vlan 100
+   name tenant-a-users
+!
+interface Management1
+   vrf forwarding mgmt-vrf
+   ip address 192.168.10.2/24
+   no shutdown
+!
+interface Ethernet1
+   switchport mode trunk
+   switchport trunk allowed vlan 100
+   mtu 9216
+   no shutdown
+!
+interface Vlan100
+   vrf forwarding TENANT-A
+   ip address 10.0.100.1/24
+   ipv6 address 2001:db8:100::1/64
+   no shutdown
+!
+ip routing
+ip routing vrf TENANT-A
+ip routing vrf mgmt-vrf
+ipv6 unicast-routing
+ipv6 unicast-routing vrf TENANT-A
+ipv6 unicast-routing vrf mgmt-vrf
+!
+ip route vrf TENANT-A 0.0.0.0/0 10.0.100.254 10
+!

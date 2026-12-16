@@ -1,0 +1,40 @@
+intent_version: "1.0"
+metadata: {name: trunk-svi-vrf}
+target: {vendor: cisco, os_family: ios-xe}
+scope:
+  resources:
+    - {resource_id: interfaces.mgmt0, mode: merged}
+    - {resource_id: interfaces.uplink1, mode: merged, field_semantics: {allowed_vlans: replace}}
+    - {resource_id: vlans.100, mode: merged}
+    - {resource_id: interfaces.svi100, mode: merged}
+    - {resource_id: vrfs.tenant-a, mode: merged}
+    - {resource_id: vrfs.mgmt-vrf, mode: merged}
+    - {resource_id: static_routes.tenant-default, mode: merged}
+interfaces:
+  - id: mgmt0
+    native_name: GigabitEthernet0/0
+    type: management
+    management: true
+    mode: routed
+    vrf_id: mgmt-vrf
+    ipv4_addresses: ["192.168.10.2/24"]
+  - id: uplink1
+    native_name: TenGigabitEthernet1/1/1
+    type: physical
+    mode: trunk
+    allowed_vlans: [100]
+    mtu: {value: 9216, kind: l2_frame}
+  - id: svi100
+    native_name: Vlan100
+    type: svi
+    mode: routed
+    vrf_id: tenant-a
+    ipv4_addresses: ["10.0.100.1/24"]
+    ipv6_addresses: ["2001:db8:100::1/64"]
+vlans:
+  - {id: 100, name: tenant-a-users, svi_interface_id: svi100}
+vrfs:
+  - {id: tenant-a, name: TENANT-A, route_distinguisher: "65000:100", description: tenant A}
+  - {id: mgmt-vrf, name: mgmt-vrf, route_distinguisher: "65000:1", description: management}
+static_routes:
+  - {id: tenant-default, prefix: 0.0.0.0/0, next_hop: 10.0.100.254, vrf_id: tenant-a, distance: 10}

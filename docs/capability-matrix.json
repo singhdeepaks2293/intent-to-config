@@ -1,0 +1,825 @@
+{
+  "generated_by": "scripts/generate_capability_matrix.py",
+  "plugins": {
+    "arista-eos": {
+      "features": [
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "system-services.intent.yaml"
+          ],
+          "feature": "system",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "system-services.intent.yaml"
+          ],
+          "feature": "system.aaa",
+          "non_diffable_fields": [],
+          "notes": "skeleton only; server definitions not modeled",
+          "state": "partial"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "system-services.intent.yaml"
+          ],
+          "feature": "system.snmp",
+          "non_diffable_fields": [
+            "system.snmp_community_ref"
+          ],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "lag.intent.yaml",
+            "remove-basic.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "system-services.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "interfaces",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "interfaces.trunk",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "interfaces.storm_control",
+          "non_diffable_fields": [],
+          "notes": "per-type percent levels; shutdown via errdisable cause storm-control; trap action unsupported",
+          "state": "partial"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "lag.intent.yaml",
+            "remove-basic.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "vlans",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "lag.intent.yaml",
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "lags",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "vrfs",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "remove-basic.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "static_routes",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "stp",
+          "non_diffable_fields": [],
+          "notes": "rapid-pvst/mst rendered; pvst unsupported on EOS",
+          "state": "partial"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "dhcp_snooping",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "arp_inspection",
+          "non_diffable_fields": [],
+          "notes": "validate checks have no equivalent; refused",
+          "state": "partial"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "copp",
+          "non_diffable_fields": [],
+          "notes": "CoPP authoring not modeled for this vendor in M2",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "remove-basic.intent.yaml"
+          ],
+          "feature": "operation.remove",
+          "non_diffable_fields": [],
+          "notes": "owned vlans/interfaces/lags/vrfs/static_routes plus system/stp/dhcp_snooping/arp_inspection globals; physical ports defaulted+shutdown, not deleted; policies unsupported",
+          "state": "partial"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml"
+          ],
+          "feature": "operation.diff",
+          "non_diffable_fields": [],
+          "notes": "baseline diff over generated subset; unparseable/incomplete/unsupported baseline is UNKNOWN, never empty; secret lines non-diffable",
+          "state": "partial"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml"
+          ],
+          "feature": "operation.rollback_plan",
+          "non_diffable_fields": [],
+          "notes": "generated inverse (not rollback) + baseline restoration only with baseline + platform-native guidance unverified_until_m5",
+          "state": "partial"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.l3l4_filter",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.security_policy",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.nat_policy",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.routing_policy",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        }
+      ],
+      "plugin": "arista-eos",
+      "plugin_version": "0.1.0",
+      "safe_modes": {
+        "arp_inspection": [
+          "merged",
+          "replaced"
+        ],
+        "copp": [
+          "merged",
+          "replaced"
+        ],
+        "dhcp_snooping": [
+          "merged",
+          "replaced"
+        ],
+        "interfaces": [
+          "merged",
+          "replaced"
+        ],
+        "lags": [
+          "merged",
+          "replaced"
+        ],
+        "static_routes": [
+          "merged",
+          "replaced"
+        ],
+        "stp": [
+          "merged",
+          "replaced"
+        ],
+        "system": [
+          "merged",
+          "replaced"
+        ],
+        "vlans": [
+          "merged",
+          "replaced"
+        ],
+        "vrfs": [
+          "merged",
+          "replaced"
+        ]
+      },
+      "target": {
+        "os_family": "eos",
+        "vendor": "arista"
+      }
+    },
+    "cisco-iosxe": {
+      "features": [
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "system-services.intent.yaml"
+          ],
+          "feature": "system",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "system-services.intent.yaml"
+          ],
+          "feature": "system.aaa",
+          "non_diffable_fields": [],
+          "notes": "skeleton: new-model + login/exec methods only",
+          "state": "partial"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "system-services.intent.yaml"
+          ],
+          "feature": "system.snmp",
+          "non_diffable_fields": [
+            "system.snmp_community_ref"
+          ],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "lag.intent.yaml",
+            "remove-basic.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "stp-security.intent.yaml",
+            "system-services.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "interfaces",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "stp-security.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "interfaces.trunk",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml",
+            "stp-security.intent.yaml"
+          ],
+          "feature": "interfaces.storm_control",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "lag.intent.yaml",
+            "remove-basic.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "stp-security.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "vlans",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "lag.intent.yaml",
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "lags",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "vrfs",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "remove-basic.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "static_routes",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml",
+            "stp-security.intent.yaml"
+          ],
+          "feature": "stp",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml",
+            "stp-security.intent.yaml"
+          ],
+          "feature": "dhcp_snooping",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml",
+            "stp-security.intent.yaml"
+          ],
+          "feature": "arp_inspection",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "stp-security.intent.yaml"
+          ],
+          "feature": "copp",
+          "non_diffable_fields": [],
+          "notes": "attach externally-defined policy-map only",
+          "state": "partial"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "remove-basic.intent.yaml"
+          ],
+          "feature": "operation.remove",
+          "non_diffable_fields": [],
+          "notes": "owned vlans/interfaces/lags/vrfs/static_routes plus system/stp/dhcp_snooping/arp_inspection/copp globals; physical ports defaulted+shutdown, not deleted; policies unsupported",
+          "state": "partial"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml"
+          ],
+          "feature": "operation.diff",
+          "non_diffable_fields": [],
+          "notes": "baseline diff over generated subset; unparseable/incomplete/unsupported baseline is UNKNOWN, never empty; secret lines non-diffable",
+          "state": "partial"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml"
+          ],
+          "feature": "operation.rollback_plan",
+          "non_diffable_fields": [],
+          "notes": "generated inverse (not rollback) + baseline restoration only with baseline + platform-native guidance unverified_until_m5",
+          "state": "partial"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.l3l4_filter",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.security_policy",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.nat_policy",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.routing_policy",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        }
+      ],
+      "plugin": "cisco-iosxe",
+      "plugin_version": "0.1.0",
+      "safe_modes": {
+        "arp_inspection": [
+          "merged",
+          "replaced"
+        ],
+        "copp": [
+          "merged",
+          "replaced"
+        ],
+        "dhcp_snooping": [
+          "merged",
+          "replaced"
+        ],
+        "interfaces": [
+          "merged",
+          "replaced"
+        ],
+        "lags": [
+          "merged",
+          "replaced"
+        ],
+        "static_routes": [
+          "merged",
+          "replaced"
+        ],
+        "stp": [
+          "merged",
+          "replaced"
+        ],
+        "system": [
+          "merged",
+          "replaced"
+        ],
+        "vlans": [
+          "merged",
+          "replaced"
+        ],
+        "vrfs": [
+          "merged",
+          "replaced"
+        ]
+      },
+      "target": {
+        "os_family": "ios-xe",
+        "vendor": "cisco"
+      }
+    },
+    "juniper-junos": {
+      "features": [
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "system-services.intent.yaml"
+          ],
+          "feature": "system",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "system-services.intent.yaml"
+          ],
+          "feature": "system.aaa",
+          "non_diffable_fields": [],
+          "notes": "authentication-order only; authorization_exec has no Junos equivalent",
+          "state": "partial"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "system-services.intent.yaml"
+          ],
+          "feature": "system.snmp",
+          "non_diffable_fields": [
+            "system.snmp_community_ref"
+          ],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "lag.intent.yaml",
+            "remove-basic.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "system-services.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "interfaces",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "interfaces.trunk",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "interfaces.storm_control",
+          "non_diffable_fields": [],
+          "notes": "one combined storm-control profile per interface; distinct per-type levels and trap action refused",
+          "state": "partial"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "lag.intent.yaml",
+            "remove-basic.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "vlans",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "lag.intent.yaml",
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "lags",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "vrfs",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml",
+            "remove-basic.intent.yaml",
+            "shared-lag-stp-security.intent.yaml",
+            "trunk-svi-vrf.intent.yaml"
+          ],
+          "feature": "static_routes",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "stp",
+          "non_diffable_fields": [],
+          "notes": "rapid-pvst->rstp single instance; priority bridge-wide, not per-VLAN",
+          "state": "partial"
+        },
+        {
+          "declared_state": "generated",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "dhcp_snooping",
+          "non_diffable_fields": [],
+          "notes": null,
+          "state": "generated"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "shared-lag-stp-security.intent.yaml"
+          ],
+          "feature": "arp_inspection",
+          "non_diffable_fields": [],
+          "notes": "validate checks have no equivalent; refused",
+          "state": "partial"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "copp",
+          "non_diffable_fields": [],
+          "notes": "CoPP authoring not modeled for this vendor in M2",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "remove-basic.intent.yaml"
+          ],
+          "feature": "operation.remove",
+          "non_diffable_fields": [],
+          "notes": "owned vlans/interfaces/lags/vrfs/static_routes plus system/stp/dhcp_snooping/arp_inspection globals; physical ports defaulted+shutdown, not deleted; policies unsupported",
+          "state": "partial"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml"
+          ],
+          "feature": "operation.diff",
+          "non_diffable_fields": [],
+          "notes": "baseline diff over generated subset; unparseable/incomplete/unsupported baseline is UNKNOWN, never empty; secret lines non-diffable",
+          "state": "partial"
+        },
+        {
+          "declared_state": "partial",
+          "evidence_fixtures": [
+            "basic-l2-l3.intent.yaml"
+          ],
+          "feature": "operation.rollback_plan",
+          "non_diffable_fields": [],
+          "notes": "generated inverse (not rollback) + baseline restoration only with baseline + platform-native guidance unverified_until_m5",
+          "state": "partial"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.l3l4_filter",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.security_policy",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.nat_policy",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        },
+        {
+          "declared_state": "unsupported",
+          "evidence_fixtures": [],
+          "feature": "policies.routing_policy",
+          "non_diffable_fields": [],
+          "notes": "policy depth is P2/P3",
+          "state": "unsupported"
+        }
+      ],
+      "plugin": "juniper-junos",
+      "plugin_version": "0.1.0",
+      "safe_modes": {
+        "arp_inspection": [
+          "merged",
+          "replaced"
+        ],
+        "copp": [
+          "merged",
+          "replaced"
+        ],
+        "dhcp_snooping": [
+          "merged",
+          "replaced"
+        ],
+        "interfaces": [
+          "merged",
+          "replaced"
+        ],
+        "lags": [
+          "merged",
+          "replaced"
+        ],
+        "static_routes": [
+          "merged",
+          "replaced"
+        ],
+        "stp": [
+          "merged",
+          "replaced"
+        ],
+        "system": [
+          "merged",
+          "replaced"
+        ],
+        "vlans": [
+          "merged",
+          "replaced"
+        ],
+        "vrfs": [
+          "merged",
+          "replaced"
+        ]
+      },
+      "target": {
+        "os_family": "junos",
+        "persona": "els",
+        "vendor": "juniper"
+      }
+    }
+  }
+}

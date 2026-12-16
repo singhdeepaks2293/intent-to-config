@@ -1,0 +1,24 @@
+intent_version: "1.0"
+metadata: {name: remove-basic}
+target: {vendor: cisco, os_family: ios-xe}
+scope:
+  resources:
+    - {resource_id: interfaces.access1, mode: deleted}
+    - {resource_id: interfaces.svi100, mode: deleted}
+    - {resource_id: vlans.100, mode: deleted}
+    - {resource_id: static_routes.default, mode: deleted}
+interfaces:
+  - id: access1
+    native_name: GigabitEthernet1/0/2
+    type: physical
+    mode: access
+    access_vlan: 100
+  - id: svi100
+    native_name: Vlan100
+    type: svi
+    mode: routed
+    ipv4_addresses: ["10.0.100.1/24"]
+vlans:
+  - {id: 100, name: users, svi_interface_id: svi100}
+static_routes:
+  - {id: default, prefix: 0.0.0.0/0, next_hop: 192.168.10.1}

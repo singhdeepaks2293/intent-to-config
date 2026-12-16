@@ -1,0 +1,10 @@
+no ip route 0.0.0.0/0 192.168.10.1
+!
+no interface Vlan100
+!
+default interface Ethernet2
+interface Ethernet2
+   shutdown
+!
+no vlan 100
+!

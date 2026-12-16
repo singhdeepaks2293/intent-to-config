@@ -1,0 +1,77 @@
+# Example P1 intent (M0 contract demo — validates, does not render yet).
+intent_version: "1.0"
+metadata:
+  name: branch-switch-01
+  description: Example intent for contract validation
+target:
+  vendor: cisco
+  os_family: ios-xe
+  version_range: ">=17.9"
+  platform_profile: catalyst-9300
+scope:
+  resources:
+    - resource_id: system
+      mode: merged
+    - resource_id: interfaces.uplink1
+      mode: merged
+      field_semantics:
+        allowed_vlans: replace   # trunk list replaces, never additive
+    - resource_id: interfaces.mgmt0
+      mode: merged
+    - resource_id: vlans.100
+      mode: merged
+    - resource_id: interfaces.svi100
+      mode: merged
+external_references:
+  - id: mgmt-vrf
+    kind: vrf
+    action: reference
+system:
+  hostname: branch-sw-01
+  dns_servers: ["10.0.0.53"]
+  users:
+    - name: netops
+      privilege: 15
+      secret_ref:
+        ref: "vault://network/users/netops"
+        required_format: plaintext_at_apply
+interfaces:
+  - id: mgmt0
+    native_name: GigabitEthernet0/0
+    type: management
+    management: true
+    mode: routed
+    ipv4_addresses: ["192.168.10.2/24"]
+    vrf_id: mgmt-vrf
+  - id: uplink1
+    native_name: GigabitEthernet1/0/1
+    type: physical
+    mode: trunk
+    allowed_vlans: [100, 200]
+    native_vlan: 1
+    mtu:
+      value: 9216
+      kind: l2_frame
+  - id: svi100
+    native_name: Vlan100
+    type: svi
+    mode: routed
+    ipv4_addresses: ["10.0.100.1/24"]
+vlans:
+  - id: 100
+    name: users
+    svi_interface_id: svi100
+  - id: 200
+    name: voice
+static_routes:
+  - id: default-via-mgmt
+    prefix: 0.0.0.0/0
+    next_hop: 192.168.10.1
+    vrf_id: mgmt-vrf
+policies:
+  - id: edge-filter
+    kind: l3l4_filter
+    default_action: deny
+  - id: bgp-out
+    kind: routing_policy
+    default_action: deny

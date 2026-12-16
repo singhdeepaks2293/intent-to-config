@@ -1,0 +1,15 @@
+set vlans users vlan-id 100
+set vlans users l3-interface irb.100
+set vlans voice vlan-id 200
+set interfaces ge-0/0/2 description "user port"
+set interfaces ge-0/0/2 unit 0 family ethernet-switching interface-mode access
+set interfaces ge-0/0/2 unit 0 family ethernet-switching vlan members users
+set interfaces fxp0 unit 0 family inet address 192.168.10.2/24
+set interfaces ge-0/0/1 native-vlan-id 1
+set interfaces ge-0/0/1 unit 0 family ethernet-switching interface-mode trunk
+delete interfaces ge-0/0/1 unit 0 family ethernet-switching vlan members
+set interfaces ge-0/0/1 unit 0 family ethernet-switching vlan members users
+set interfaces ge-0/0/1 unit 0 family ethernet-switching vlan members voice
+set interfaces irb unit 100 family inet address 10.0.100.1/24
+set routing-options static route 0.0.0.0/0 next-hop 192.168.10.1
+set system host-name branch-sw-01

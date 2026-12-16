@@ -1,0 +1,19 @@
+vlan 100
+   name users
+!
+interface Port-Channel1
+!
+interface Ethernet3
+   channel-group 1 mode active
+   no shutdown
+!
+interface Ethernet4
+   channel-group 1 mode active
+   no shutdown
+!
+interface Management1
+   ip address 192.168.10.2/24
+   no shutdown
+!
+ip routing
+!

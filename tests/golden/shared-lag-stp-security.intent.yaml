@@ -1,0 +1,70 @@
+intent_version: "1.0"
+metadata: {name: shared-lag-stp-security}
+target: {vendor: cisco, os_family: ios-xe}
+scope:
+  resources:
+    - {resource_id: interfaces.mgmt0, mode: merged}
+    - {resource_id: interfaces.uplink1, mode: merged, field_semantics: {allowed_vlans: replace}}
+    - {resource_id: interfaces.access1, mode: merged}
+    - {resource_id: interfaces.member1, mode: merged}
+    - {resource_id: interfaces.member2, mode: merged}
+    - {resource_id: lags.po1, mode: merged}
+    - {resource_id: vlans.100, mode: merged}
+    - {resource_id: interfaces.svi100, mode: merged}
+    - {resource_id: stp, mode: merged}
+    - {resource_id: dhcp_snooping, mode: merged}
+    - {resource_id: arp_inspection, mode: merged}
+    - {resource_id: static_routes.default, mode: merged}
+interfaces:
+  - id: mgmt0
+    native_name: GigabitEthernet0/0
+    type: management
+    management: true
+    mode: routed
+    ipv4_addresses: ["192.168.10.2/24"]
+  - id: uplink1
+    native_name: GigabitEthernet1/0/1
+    type: physical
+    mode: trunk
+    allowed_vlans: [100]
+    stp_root_guard: true
+  - id: access1
+    native_name: GigabitEthernet1/0/2
+    type: physical
+    mode: access
+    access_vlan: 100
+    stp_portfast: true
+    stp_bpdu_guard: true
+    storm_control: {broadcast_level_percent: 10.0, action: shutdown}
+  - id: member1
+    native_name: GigabitEthernet1/0/3
+    type: physical
+    lag_id: po1
+  - id: member2
+    native_name: GigabitEthernet1/0/4
+    type: physical
+    lag_id: po1
+  - id: svi100
+    native_name: Vlan100
+    type: svi
+    mode: routed
+    ipv4_addresses: ["10.0.100.1/24"]
+vlans:
+  - {id: 100, name: users, svi_interface_id: svi100}
+lags:
+  - {id: po1, native_name: Port-channel1, member_interface_ids: [member1, member2], lacp_mode: active}
+stp:
+  enabled: true
+  mode: rapid_pvst
+  priority: 4096
+  priority_vlans: [100]
+dhcp_snooping:
+  enabled: true
+  vlans: [100]
+  trusted_interface_ids: [uplink1]
+arp_inspection:
+  enabled: true
+  vlans: [100]
+  trusted_interface_ids: [uplink1]
+static_routes:
+  - {id: default, prefix: 0.0.0.0/0, next_hop: 192.168.10.1}

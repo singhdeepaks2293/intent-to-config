@@ -1,0 +1,6 @@
+set vlans users vlan-id 100
+set chassis aggregated-devices ethernet device-count 1
+set interfaces ae1 aggregated-ether-options lacp active
+set interfaces ge-0/0/3 ether-options 802.3ad ae1
+set interfaces ge-0/0/4 ether-options 802.3ad ae1
+set interfaces fxp0 unit 0 family inet address 192.168.10.2/24
