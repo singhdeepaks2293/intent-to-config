@@ -37,8 +37,9 @@ M5b on real images/hardware. Never cite M5a evidence as device proof.
    drone CLI tables): hostname `m5a-sw-01` + physical routed
    interface (description `m5a-uplink`, IPv4 `10.0.100.1/24`,
    enabled/no shutdown) + static route `198.51.100.0/24` via
-   `10.0.100.254`. Native names: `GigabitEthernet0/0/0` (IOS-XE
-   drone default), `Ethernet1`, `ge-0/0/0` (first `--ports` entry,
+   `10.0.100.254`. Native names: `GigabitEthernet0/0` (IOS-XE
+   drone's actual interface; scope id `uplink1` unchanged),
+   `Ethernet1`, `ge-0/0/0` (first `--ports` entry,
    positional). EOS renders `ip address 10.0.100.1/24`, IOS-XE
    `ip address 10.0.100.1 255.255.255.0`, Junos
    `set interfaces ge-0/0/0 unit 0 family inet address 10.0.100.1/24`;
@@ -54,11 +55,20 @@ M5b on real images/hardware. Never cite M5a evidence as device proof.
    merge+removal empty under `partial_unknown_sections`; the distinct
    name avoids implying the whole read-back was understood) /
    `divergent` / `partial` / `rejected` / `unknown` (incl. unknown
-   baseline — never treated as greenfield). Apply errors never
-   verify. Evidence diff carries `managed_empty` +
-   `unknown_preserved` alongside unknown lists.
+   baseline — never treated as greenfield). Payload apply errors
+   and a connection lost mid-apply never verify; harness mode-line
+   errors (`enable`/`terminal length 0`/`exit`/`end`, Junos
+   `configure`/`commit`/`exit`) are recorded as
+   `harness_error_lines`, separate from payload `error_lines`.
+   Evidence diff carries `managed_empty` + `unknown_preserved`
+   alongside unknown lists.
 6. Remove attempt (generated inverse — **not** baseline restoration),
-   post-remove capture + hash, `remove_restored_baseline` boolean.
+   post-remove capture + hash, `remove_restored_baseline` boolean,
+   and a separate `remove_state`
+   (`remove-verified-baseline-restored` /
+   `remove-applied-baseline-not-restored` / `remove-failed` /
+   `remove-unknown` / `not-attempted`). Remove/post-remove failure
+   never overwrites the apply convergence `state`.
 7. Teardown (`docker rm -f`) always, even on failure.
 8. Evidence: `lab/evidence/m5a-<vendor>.json` — label, image + image
    id, versions (library/renderer/schema/hash), intent + intent hash,
@@ -182,3 +192,39 @@ locally): EOS/IOS-XE `applied-verified-with-unknown-preserved`
 Junos `applied-verified` if connect succeeds after retry. Any
 apply error or non-empty managed diff still reports
 partial/divergent honestly.
+
+## Rerun f9c5acf (2026-12-16) — findings + iteration
+
+Junos `applied-verified-with-unknown-preserved` (connect attempts=2,
+managed diff empty) — connect-retry + unknown-preserved fixes held.
+EOS `divergent` at stage `done` despite diff `managed_empty=True`,
+`is_empty=True`, payload apply errors `[]`, unknown preserved.
+IOS-XE `partial`.
+
+Root causes + fixes:
+
+1. **EOS state derivation** — convergence evidence said verified but
+   state said divergent: non-payload (harness mode-line) errors were
+   counted in `error_lines`, and remove/post-remove outcomes had no
+   state of their own, so they could only corrupt the apply state.
+   Lines now carry `origin` (`payload`/`harness`); only payload
+   errors are apply errors, harness errors are
+   `harness_error_lines`, a connection lost mid-apply still never
+   verifies, `classify` keys explicitly on managed merge+removal
+   empty, and remove outcome is recorded as separate `remove_state`
+   (incl. `remove-unknown` on post-remove failure) without
+   overwriting apply `state`. Regression: converged EOS fake with
+   unknown section + harness-line error + failed remove yields
+   `applied-verified-with-unknown-preserved` +
+   `remove_state=remove-failed`.
+2. **IOS-XE native name** — intent said `GigabitEthernet0/0/0` but
+   the drone's interfaces are `GigabitEthernet0/0` and `0/1`
+   (read-back preserved them), so the rendered section never
+   matched. Native name is now `GigabitEthernet0/0`, scope id
+   `interfaces.uplink1` unchanged; renderer accepts it and its own
+   render diffs empty (pinned by test).
+
+Expected next rerun: EOS/Junos
+`applied-verified-with-unknown-preserved`, IOS-XE verified or
+verified-with-unknown-preserved, each with its own `remove_state`.
+Label remains emulator-verified only, never vendor device-verified.

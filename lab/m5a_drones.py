@@ -89,7 +89,11 @@ BASE_INTENT = {
     ]},
     "system": {"hostname": "m5a-sw-01"},
     "interfaces": [
-        {"id": "uplink1", "native_name": "GigabitEthernet0/0/0",
+        # Scope id stays "uplink1"; native name must match the drone's
+        # actual interfaces (GigabitEthernet0/0 and 0/1 on the IOS-XE
+        # drone — 0/0/0 rendered a section read-back never contains,
+        # rerun f9c5acf IOS-XE partial).
+        {"id": "uplink1", "native_name": "GigabitEthernet0/0",
          "type": "physical", "mode": "routed",
          "description": "m5a-uplink", "enabled": True,
          "ipv4_addresses": ["10.0.100.1/24"]},
@@ -121,7 +125,7 @@ VENDORS = {
                 "--hostname", "m5a-iosxe", "--ports", "eth1,eth2",
                 "--no-dataplane"],
         "target": None,
-        "native": {},
+        "native": {"uplink1": "GigabitEthernet0/0"},
         "show": "show running-config",
         "kind": "cli",
     },
@@ -304,32 +308,33 @@ def apply_payload(cli, kind: str, payload: str,
     if results is None:
         results = []
 
-    def run(line: str) -> str:
+    def run(line: str, origin: str = "payload") -> str:
         try:
             out = cli.cmd(line)
         except CliError as exc:
             results.append({"command": line, "output": "",
-                            "errors": [str(exc)], "closed": True})
+                            "errors": [str(exc)], "closed": True,
+                            "origin": origin})
             raise
         results.append({"command": line, "output": out,
-                        "errors": line_errors(out)})
+                        "errors": line_errors(out), "origin": origin})
         return out
 
     if kind == "junos":
-        run("configure")
+        run("configure", origin="harness")
         for raw in payload.splitlines():
             if raw.strip() and raw.strip() not in ("exit", "logout"):
                 run(raw.strip())
-        commit_out = run("commit")
+        commit_out = run("commit", origin="harness")
         # exit only from config mode (# prompt); at operational > it
         # would log the session out. Unknown prompt (fakes): legacy.
         if not getattr(cli, "prompt", "").endswith(">"):
-            run("exit")
+            run("exit", origin="harness")
         committed = "commit complete" in commit_out
     else:
-        run("enable")
-        run("terminal length 0")
-        run("configure terminal")
+        run("enable", origin="harness")
+        run("terminal length 0", origin="harness")
+        run("configure terminal", origin="harness")
         for line, top_level in cli_apply_steps(payload):
             if top_level:
                 # Leave submode(s) only when prompt proves we are in
@@ -337,16 +342,27 @@ def apply_payload(cli, kind: str, payload: str,
                 for _ in range(3):
                     if not _in_submode(cli):
                         break
-                    run("exit")
+                    run("exit", origin="harness")
             run(line)
         # end only from a config mode; at priv/user EXEC it is at
         # best invalid. Unknown prompt (fakes): legacy behaviour.
         prompt = getattr(cli, "prompt", "")
         if "(config" in prompt or not prompt:
-            run("end")
+            run("end", origin="harness")
         committed = None
-    errors = [r for r in results if r["errors"]]
+    # Only payload-line errors are apply errors. Harness mode lines
+    # (enable/terminal/exit/end, Junos configure/commit/exit) are
+    # recorded separately: rerun f9c5acf EOS converged (managed diff
+    # empty, payload clean, unknown preserved) yet classified
+    # divergent, i.e. a non-payload error was counted as an apply
+    # error. A harness failure that actually blocks apply still
+    # shows up as non-empty managed diff / committed=False.
+    errors = [r for r in results
+              if r["errors"] and r.get("origin", "payload") != "harness"]
+    harness_errors = [r for r in results
+                      if r["errors"] and r.get("origin") == "harness"]
     return {"lines": results, "error_lines": errors,
+            "harness_error_lines": harness_errors,
             "committed": committed,
             "closed": any(r.get("closed") for r in results)}
 
@@ -421,15 +437,43 @@ def classify(apply_result: dict, diff) -> str:
     """
     if diff is None or diff.status.value == "unknown":
         return "unknown"
+    managed_empty = not diff.merge_lines and not diff.removal_lines
+    if apply_result.get("closed"):
+        # Connection lost mid-apply never verifies, even if the
+        # read-back happens to converge.
+        return "partial" if not managed_empty else "divergent"
     if apply_result["error_lines"]:
-        return "partial" if not diff.is_empty else "divergent"
+        return "partial" if not managed_empty else "divergent"
     if apply_result.get("committed") is False:
         return "rejected"
-    if not diff.is_empty:
+    if not managed_empty:
         return "divergent"
     if diff.unknown_sections or diff.unknown_lines:
         return "applied-verified-with-unknown-preserved"
     return "applied-verified"
+
+
+def _payload_errors(lines: list) -> list:
+    return [r for r in lines
+            if r["errors"] and r.get("origin", "payload") != "harness"]
+
+
+def classify_remove(remove_apply: dict,
+                    restored_baseline: bool | None) -> str:
+    """Remove outcome, recorded separately from the apply state.
+
+    A failed/unverified remove must never overwrite a verified apply
+    state (and vice versa): evidence carries ``state`` for apply
+    convergence and ``remove_state`` for the generated-inverse
+    attempt. Generated inverse is not baseline restoration, so
+    applied-but-not-restored is its own honest value.
+    """
+    if (remove_apply.get("error_lines") or remove_apply.get("closed")
+            or remove_apply.get("committed") is False):
+        return "remove-failed"
+    if restored_baseline:
+        return "remove-verified-baseline-restored"
+    return "remove-applied-baseline-not-restored"
 
 
 def run_vendor(vendor: str, docker: DockerRunner | None = None,
@@ -455,6 +499,7 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                      "hash_algorithm": BASELINE_HASH_ALGORITHM_VERSION},
         "intent": intent,
         "state": "unknown",
+        "remove_state": "not-attempted",
         "stage": "docker-start",
     }
     capture_proc = None
@@ -527,8 +572,8 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                 # read-back/diff still happen and state is honest
                 # (partial/divergent), not blanket unknown.
                 apply_result = evidence["apply"]
-                apply_result["error_lines"] = [
-                    r for r in apply_result["lines"] if r["errors"]]
+                apply_result["error_lines"] = _payload_errors(
+                    apply_result["lines"])
                 apply_result["closed"] = True
                 apply_result["error"] = f"{type(exc).__name__}: {exc}"
                 reconnect("apply: connection closed")
@@ -552,8 +597,11 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                     diff.unknown_sections or diff.unknown_lines),
                 "is_empty": diff.is_empty}
             evidence["state"] = classify(apply_result, diff)
+            evidence["remove_state"] = "not-attempted"
 
             # Remove attempt (generated inverse; NOT baseline restore).
+            # Its outcome goes in remove_state only; it never
+            # overwrites the apply convergence state above.
             evidence["stage"] = "remove"
             remove = compile_intent(intent, operation="remove",
                                     plugin_name=cfg["plugin"])
@@ -566,9 +614,8 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                     cli, cfg["kind"], remove.payload,
                     results=evidence["remove_apply"]["lines"]))
             except CliError as exc:
-                evidence["remove_apply"]["error_lines"] = [
-                    r for r in evidence["remove_apply"]["lines"]
-                    if r["errors"]]
+                evidence["remove_apply"]["error_lines"] = (
+                    _payload_errors(evidence["remove_apply"]["lines"]))
                 evidence["remove_apply"]["closed"] = True
                 evidence["remove_apply"]["error"] = (
                     f"{type(exc).__name__}: {exc}")
@@ -581,9 +628,21 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                 evidence["post_remove_hash"] is not None
                 and evidence["post_remove_hash"]
                 == evidence["baseline_hash"])
+            evidence["remove_state"] = classify_remove(
+                evidence["remove_apply"],
+                evidence["remove_restored_baseline"])
             evidence["stage"] = "done"
         except Exception as exc:  # honest unknown, teardown still runs
-            evidence["state"] = "unknown"
+            # Once apply convergence is classified, a remove /
+            # post-remove failure is recorded in remove_state and
+            # must not overwrite the apply state.
+            if "diff" in evidence and evidence.get("state") != "unknown":
+                if evidence.get("stage") in ("remove", "post-remove"):
+                    evidence["remove_state"] = "remove-unknown"
+                evidence["post_classify_error"] = (
+                    f"{type(exc).__name__}: {exc}")
+            else:
+                evidence["state"] = "unknown"
             evidence["failed_stage"] = evidence.get("stage")
             evidence["error"] = f"{type(exc).__name__}: {exc}"
             try:
@@ -643,7 +702,8 @@ def main(argv: list[str] | None = None) -> int:
     for vendor in vendors:
         ev = run_vendor(vendor, evidence_dir=pathlib.Path(args.evidence_dir),
                         capture=args.capture, keep=args.keep)
-        print(f"{vendor}: state={ev['state']} label={LABEL} "
+        print(f"{vendor}: state={ev['state']} "
+              f"remove_state={ev.get('remove_state')} label={LABEL} "
               f"diff_empty={ev.get('diff', {}).get('is_empty')} "
               f"evidence={ev.get('evidence_path')}")
         if ev["state"] not in VERIFIED_STATES:

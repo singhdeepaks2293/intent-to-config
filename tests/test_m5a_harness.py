@@ -74,11 +74,22 @@ def test_intent_per_vendor_native_names_and_render():
     # Realizable shared intent only: hostname + routed physical IPv4
     # + description + static route. No VLAN/SVI/access (router drones
     # reject those; rerun 96bd829 partial).
-    natives = {"eos": "Ethernet1", "iosxe": "GigabitEthernet0/0/0",
+    # IOS-XE drone interfaces are GigabitEthernet0/0 and 0/1;
+    # 0/0/0 rendered a section read-back never contains (f9c5acf
+    # partial). Scope id is unchanged by the native-name fix.
+    natives = {"eos": "Ethernet1", "iosxe": "GigabitEthernet0/0",
                "junos": "ge-0/0/0"}
     for vendor, cfg in m5a.VENDORS.items():
         intent = m5a.intent_for(vendor)
+        assert intent["interfaces"][0]["id"] == "uplink1"
+        assert {"resource_id": "interfaces.uplink1",
+                "mode": "merged"} in intent["scope"]["resources"]
         assert intent["interfaces"][0]["native_name"] == natives[vendor]
+        if vendor == "iosxe":
+            payload = m5a.compile_intent(
+                intent, plugin_name=cfg["plugin"]).payload
+            assert "interface GigabitEthernet0/0\n" in payload
+            assert "GigabitEthernet0/0/0" not in payload
         assert "vlans" not in intent
         result = m5a.compile_intent(intent, plugin_name=cfg["plugin"])
         assert "m5a-sw-01" in result.payload
@@ -373,3 +384,83 @@ def test_connect_failure_evidence_has_logs_and_state(tmp_path):
     assert ev["failed_stage"] == "connect"
     assert ev["container_logs"] == "fake logs"
     assert ev["container_state"]["Status"] == "exited"
+
+
+def test_eos_converged_unknown_preserved_remove_failure_separate(tmp_path):
+    # Regression f9c5acf: EOS diff managed_empty/is_empty True, payload
+    # apply clean, unknown preserved, yet state was divergent. Harness
+    # mode-line errors are not apply errors, and a failed remove is
+    # recorded in remove_state without overwriting apply state.
+    class EosCli(FakeCli):
+        def cmd(self, line):
+            if line == "terminal length 0":
+                return "% Invalid input detected"
+            out = super().cmd(line)
+            if line.startswith("show ") and self.phase == "applied":
+                return out + "\nrouter bgp 65001\n" \
+                    " neighbor 10.0.0.2 remote-as 65002\n"
+            if line.startswith("no ip route"):
+                return "% Invalid input detected"
+            return out
+
+    ev = m5a.run_vendor(
+        "eos", docker=FakeDocker(),
+        cli_factory=lambda h, p: EosCli("eos"),
+        evidence_dir=tmp_path)
+    assert ev["diff"]["managed_empty"] is True
+    assert ev["diff"]["is_empty"] is True
+    assert ev["diff"]["unknown_preserved"] is True
+    assert ev["apply"]["error_lines"] == []
+    assert ev["apply"]["harness_error_lines"]
+    assert ev["state"] == "applied-verified-with-unknown-preserved"
+    assert ev["remove_state"] == "remove-failed"
+    assert ev["stage"] == "done"
+
+
+def test_classify_remove_states():
+    ok = {"error_lines": [], "closed": False, "committed": None}
+    assert m5a.classify_remove(ok, True) == \
+        "remove-verified-baseline-restored"
+    assert m5a.classify_remove(ok, False) == \
+        "remove-applied-baseline-not-restored"
+    bad = {"error_lines": [{"command": "x"}], "closed": False,
+           "committed": None}
+    assert m5a.classify_remove(bad, True) == "remove-failed"
+    assert m5a.classify_remove(
+        {"error_lines": [], "closed": True, "committed": None},
+        False) == "remove-failed"
+
+
+def test_post_remove_failure_preserves_apply_state(tmp_path):
+    made = []
+
+    class PostRemoveDies(FakeCli):
+        def cmd(self, line):
+            if line.startswith("show ") and self.phase == "removed":
+                raise m5a.CliError("drone CLI closed connection")
+            return super().cmd(line)
+
+    class DeadShow:
+        prompt = "fake#"
+
+        def connect(self):
+            return "fake banner"
+
+        def cmd(self, line):
+            if line.startswith("show "):
+                raise m5a.CliError("drone CLI closed connection")
+            return ""
+
+        def close(self):
+            pass
+
+    def factory(host, port):
+        cli = PostRemoveDies("eos") if not made else DeadShow()
+        made.append(cli)
+        return cli
+
+    ev = m5a.run_vendor("eos", docker=FakeDocker(),
+                        cli_factory=factory, evidence_dir=tmp_path)
+    assert ev["state"] == "applied-verified"
+    assert ev["remove_state"] == "remove-unknown"
+    assert ev["failed_stage"] == "post-remove"
