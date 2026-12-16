@@ -117,6 +117,8 @@ VENDORS = {
     "junos": {
         "plugin": "juniper-junos",
         "image": "networksandbox-drones-junos:latest",
+        # Console port, NOT the SSH --port 2227: mapping 2227 gives an
+        # SSH banner with no @@PROMPT@@ framing (first M5a run failure).
         "container_port": 2200,
         "cmd": ["--host", "0.0.0.0", "--port", "2227",
                 "--console-port", "2200", "--data-dir", "/data/junos",
@@ -224,37 +226,64 @@ class DroneCli:
                 self.sock = None
 
 
-def cli_apply_lines(payload: str) -> list[str]:
-    """Payload -> interactive config-mode lines.
+def cli_apply_steps(payload: str) -> list[tuple[str, bool]]:
+    """Payload -> (line, is_top_level) steps, NO inserted ``exit``.
 
-    Payload sections have no ``exit`` lines (running-config style), so
-    insert ``exit`` when leaving a section for a top-level line.
+    First M5a server run root cause: blindly inserting ``exit`` between
+    sections walked the drone CLI out of the session. The router drone
+    has no ``vlan`` global-config command and no config-vlan mode, so
+    ``vlan 100``/``name users`` errored while staying in ``(config)#``;
+    the inserted ``exit`` then went config -> priv EXEC, the next
+    section ``exit`` priv -> user EXEC, and the next ``exit`` at user
+    EXEC set ``ended`` and closed the connection (router-core cli.rs:
+    config_common parent, exec_priv exit, exec_user exit). Section
+    exits must therefore be prompt-driven, never blind (see
+    apply_payload). Payload ``exit``/``end``/``logout`` lines are
+    dropped defensively: the harness owns mode transitions.
     """
-    out: list[str] = []
-    in_section = False
+    steps = []
     for raw in payload.splitlines():
         if not raw.strip() or raw.strip() == "!":
             continue
-        indented = raw[:1] in (" ", "\t")
         line = raw.strip()
-        if not indented and in_section:
-            out.append("exit")
-            in_section = False
-        out.append(line)
-        if not indented and (line.startswith(("interface ", "vlan ",
-                                               "vrf ", "router "))):
-            in_section = True
-    if in_section:
-        out.append("exit")
-    return out
+        if line in ("exit", "end", "logout"):
+            continue
+        steps.append((line, raw[:1] not in (" ", "\t")))
+    return steps
 
 
-def apply_payload(cli: DroneCli, kind: str, payload: str) -> dict:
-    """Apply one artifact payload; return per-line results + errors."""
-    results = []
+def cli_apply_lines(payload: str) -> list[str]:
+    return [line for line, _ in cli_apply_steps(payload)]
+
+
+def _in_submode(cli) -> bool:
+    """True only when prompt proves a config submode, e.g. (config-if)#.
+
+    ``(config)#`` itself is NOT a submode: ``exit`` there leaves config
+    mode entirely, and repeated exits close the drone session.
+    """
+    return "(config-" in getattr(cli, "prompt", "")
+
+
+def apply_payload(cli, kind: str, payload: str,
+                  results: list | None = None) -> dict:
+    """Apply one artifact payload; per-line results appended live.
+
+    ``results`` may be the evidence list itself so lines are recorded
+    incrementally and survive a mid-apply connection close. On
+    CliError the failing line is recorded with ``closed: True`` and
+    the error re-raised; caller reconnects for read-back.
+    """
+    if results is None:
+        results = []
 
     def run(line: str) -> str:
-        out = cli.cmd(line)
+        try:
+            out = cli.cmd(line)
+        except CliError as exc:
+            results.append({"command": line, "output": "",
+                            "errors": [str(exc)], "closed": True})
+            raise
         results.append({"command": line, "output": out,
                         "errors": line_errors(out)})
         return out
@@ -262,22 +291,37 @@ def apply_payload(cli: DroneCli, kind: str, payload: str) -> dict:
     if kind == "junos":
         run("configure")
         for raw in payload.splitlines():
-            if raw.strip():
+            if raw.strip() and raw.strip() not in ("exit", "logout"):
                 run(raw.strip())
         commit_out = run("commit")
-        run("exit")
+        # exit only from config mode (# prompt); at operational > it
+        # would log the session out. Unknown prompt (fakes): legacy.
+        if not getattr(cli, "prompt", "").endswith(">"):
+            run("exit")
         committed = "commit complete" in commit_out
     else:
         run("enable")
         run("terminal length 0")
         run("configure terminal")
-        for line in cli_apply_lines(payload):
+        for line, top_level in cli_apply_steps(payload):
+            if top_level:
+                # Leave submode(s) only when prompt proves we are in
+                # one; never exit from (config)# / priv / user EXEC.
+                for _ in range(3):
+                    if not _in_submode(cli):
+                        break
+                    run("exit")
             run(line)
-        run("end")
+        # end only from a config mode; at priv/user EXEC it is at
+        # best invalid. Unknown prompt (fakes): legacy behaviour.
+        prompt = getattr(cli, "prompt", "")
+        if "(config" in prompt or not prompt:
+            run("end")
         committed = None
     errors = [r for r in results if r["errors"]]
     return {"lines": results, "error_lines": errors,
-            "committed": committed}
+            "committed": committed,
+            "closed": any(r.get("closed") for r in results)}
 
 
 def capture_config(cli: DroneCli, cfg: dict) -> str:
@@ -357,6 +401,7 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                      "hash_algorithm": BASELINE_HASH_ALGORITHM_VERSION},
         "intent": intent,
         "state": "unknown",
+        "stage": "docker-start",
     }
     capture_proc = None
     with tempfile.TemporaryDirectory(prefix=f"m5a-{vendor}-") as data_dir:
@@ -364,6 +409,25 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                                cfg["container_port"], data_dir, cfg["cmd"])
         evidence["docker_run"] = started
         cli = None
+
+        def reconnect(reason: str):
+            nonlocal cli
+            if cli is not None:
+                cli.close()
+            cli = (cli_factory or DroneCli)("127.0.0.1", host_port)
+            banner = cli.connect()
+            evidence.setdefault("reconnects", []).append(
+                {"reason": reason, "banner": banner})
+            return cli
+
+        def capture(stage: str) -> str:
+            evidence["stage"] = stage
+            try:
+                return capture_config(cli, cfg)
+            except CliError:
+                reconnect(f"{stage}: connection closed")
+                return capture_config(cli, cfg)
+
         try:
             if started["returncode"] != 0:
                 evidence["state"] = "unknown"
@@ -372,13 +436,15 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
             if capture:
                 evidence["capture"] = _start_capture(vendor, host_port)
                 capture_proc = evidence["capture"].pop("_proc", None)
+            evidence["stage"] = "connect"
             cli = (cli_factory or DroneCli)("127.0.0.1", host_port)
             evidence["banner"] = cli.connect()
-            baseline = capture_config(cli, cfg)
+            baseline = capture("baseline")
             evidence["baseline"] = baseline
             evidence["baseline_hash"] = base_config_hash(
                 baseline, plugin_name=cfg["plugin"])
 
+            evidence["stage"] = "render"
             render = compile_intent(intent, plugin_name=cfg["plugin"])
             art = render.plan.artifacts[0]
             evidence["versions"]["renderer"] = (
@@ -392,13 +458,30 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                 "commit_model": art.commit_contract.model.value}
             evidence["intent_hash"] = art.provenance.intent_hash
 
-            apply_result = apply_payload(cli, cfg["kind"], art.payload)
-            evidence["apply"] = apply_result
+            evidence["stage"] = "apply"
+            evidence["apply"] = {"lines": [], "error_lines": [],
+                                 "committed": None, "closed": False}
+            try:
+                apply_result = apply_payload(
+                    cli, cfg["kind"], art.payload,
+                    results=evidence["apply"]["lines"])
+                evidence["apply"].update(apply_result)
+            except CliError as exc:
+                # Lines already recorded incrementally; reconnect so
+                # read-back/diff still happen and state is honest
+                # (partial/divergent), not blanket unknown.
+                apply_result = evidence["apply"]
+                apply_result["error_lines"] = [
+                    r for r in apply_result["lines"] if r["errors"]]
+                apply_result["closed"] = True
+                apply_result["error"] = f"{type(exc).__name__}: {exc}"
+                reconnect("apply: connection closed")
 
-            readback = capture_config(cli, cfg)
+            readback = capture("readback")
             evidence["readback"] = readback
             evidence["readback_hash"] = base_config_hash(
                 readback, plugin_name=cfg["plugin"])
+            evidence["stage"] = "diff"
             diff = diff_intent(intent, readback, plugin_name=cfg["plugin"])
             evidence["diff"] = {
                 "status": diff.status.value,
@@ -411,12 +494,26 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
             evidence["state"] = classify(apply_result, diff)
 
             # Remove attempt (generated inverse; NOT baseline restore).
+            evidence["stage"] = "remove"
             remove = compile_intent(intent, operation="remove",
                                     plugin_name=cfg["plugin"])
             evidence["remove_payload"] = remove.payload
-            evidence["remove_apply"] = apply_payload(
-                cli, cfg["kind"], remove.payload)
-            post = capture_config(cli, cfg)
+            evidence["remove_apply"] = {"lines": [], "error_lines": [],
+                                        "committed": None,
+                                        "closed": False}
+            try:
+                evidence["remove_apply"].update(apply_payload(
+                    cli, cfg["kind"], remove.payload,
+                    results=evidence["remove_apply"]["lines"]))
+            except CliError as exc:
+                evidence["remove_apply"]["error_lines"] = [
+                    r for r in evidence["remove_apply"]["lines"]
+                    if r["errors"]]
+                evidence["remove_apply"]["closed"] = True
+                evidence["remove_apply"]["error"] = (
+                    f"{type(exc).__name__}: {exc}")
+                reconnect("remove: connection closed")
+            post = capture("post-remove")
             evidence["post_remove"] = post
             evidence["post_remove_hash"] = base_config_hash(
                 post, plugin_name=cfg["plugin"])
@@ -424,8 +521,10 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                 evidence["post_remove_hash"] is not None
                 and evidence["post_remove_hash"]
                 == evidence["baseline_hash"])
+            evidence["stage"] = "done"
         except Exception as exc:  # honest unknown, teardown still runs
             evidence["state"] = "unknown"
+            evidence["failed_stage"] = evidence.get("stage")
             evidence["error"] = f"{type(exc).__name__}: {exc}"
             try:
                 evidence["container_logs"] = docker.logs(name)

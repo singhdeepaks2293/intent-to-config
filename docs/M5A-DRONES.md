@@ -24,9 +24,15 @@ M5b on real images/hardware. Never cite M5a evidence as device proof.
    containers are never touched.
 2. Connects to the plaintext TCP CLI (`@@PROMPT@@` framing, no login).
    EOS/IOS-XE: `enable`, `terminal length 0`, `configure terminal`,
-   artifact lines (section `exit`s inserted), `end`; baseline/read-back
-   via `show running-config`. Junos: `configure`, `set`/`delete` lines,
-   `commit`, `exit`; capture via `show configuration | display set`.
+   artifact lines, `end`; baseline/read-back via `show running-config`.
+   Section `exit` is **prompt-driven only**: sent solely when the
+   prompt proves a config submode (`(config-if)#` etc.), never from
+   `(config)#`/priv/user EXEC, and payload `exit`/`end`/`logout`
+   lines are dropped. Junos: `configure`, `set`/`delete` lines,
+   `commit`, `exit` (only from config `#` prompt); capture via
+   `show configuration | display set`. Junos host port maps the
+   **console** container port 2200 (`--console-port`), never the SSH
+   `--port 2227` (SSH banner has no `@@PROMPT@@` framing).
 3. Shared intent: hostname + VLAN 100 `users` + SVI `10.0.100.1/24` +
    access interface in VLAN 100 (native names per vendor:
    `GigabitEthernet0/1`+`Vlan100`, `Ethernet1`+`Vlan100`,
@@ -42,7 +48,42 @@ M5b on real images/hardware. Never cite M5a evidence as device proof.
 8. Evidence: `lab/evidence/m5a-<vendor>.json` — label, image + image
    id, versions (library/renderer/schema/hash), intent + intent hash,
    artifact payload/warnings, baseline/read-back/post-remove text and
-   hashes, per-line apply results/errors, diff lines, state.
+   hashes, per-line apply results/errors, diff lines, state, plus
+   `stage` (docker-start/connect/baseline/render/apply/readback/diff/
+   remove/post-remove/done; `failed_stage` on error). Apply/remove
+   lines are recorded **incrementally** into evidence, so a mid-apply
+   connection close keeps every line up to the failure; the harness
+   then **reconnects** for read-back/diff (recorded in `reconnects`)
+   so state is honest `partial`/`divergent`, not blanket `unknown`.
+
+## First server run failure (2026-12-16) — root cause + fix
+
+All three vendors `state=unknown`, `CliError: drone CLI closed
+connection`; EOS/IOS-XE baseline+artifact captured, no apply/readback
+fields; Junos no banner/baseline; tcpdump permission failure was
+recorded non-fatally (by design).
+
+Root cause (NetworkSandbox `router-core/src/cli.rs`): the harness
+blindly inserted `exit` between payload sections. The router drone
+has **no `vlan` global-config command and no config-vlan mode**
+(`vlan` exists only under vxlan/evpn contexts), so `vlan 100` /
+`name users` errored while staying in `(config)#`. The inserted
+`exit` then walked config → priv EXEC (`config_common` parent
+PrivExec), the next section `exit` priv → user EXEC, and the next
+`exit` at user EXEC set `ended=true` and closed the session — before
+read-back, and apply lines were lost because evidence was only
+assigned after `apply_payload` returned. Junos: console is
+`--console-port 2200`; mapping/using SSH `--port 2227` yields no
+`@@PROMPT@@` banner.
+
+Fix: prompt-driven submode exit only, `end` only from config mode,
+payload exit/end/logout dropped, incremental evidence, `stage`/
+`failed_stage`, reconnect-on-close for read-back/remove capture,
+Junos console-port mapping pinned by test. Regression tests use a
+fake CLI with drone mode semantics that closes on user-EXEC `exit`.
+Note the underlying finding stands: VLAN/SVI intent is not fully
+realizable on the router-persona drone (`vlan` unsupported) — expect
+honest `partial`/`divergent` with per-line errors, not a pass.
 
 Expected known divergence: IOS-XE drone rejects `interface Vlan100`
 (router persona, BDI instead) — if so the run must report
