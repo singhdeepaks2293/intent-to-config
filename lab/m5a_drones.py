@@ -21,8 +21,12 @@ Drone CLI facts (NetworkSandbox source):
   EXEC ``host>``, ``enable`` (no secret by default) -> ``host#``,
   ``configure terminal`` -> ``host(config)#``, ``terminal length 0``
   disables paging, ``show running-config`` in priv EXEC.
-- Junos drone: ``--host 0.0.0.0 --port 2227 --console-port 2200
-  --data-dir DIR``; unauthenticated TCP console, same ``@@PROMPT@@``
+- Junos drone: entrypoint prepends ``--host 0.0.0.0 --data-dir /data
+  --registry-dir /lab-state`` and the binary's arg parser takes the
+  FIRST occurrence, so harness passes only ``--port 2227
+  --console-port 2200 --ports eth1,eth2 --no-dataplane`` (duplicating
+  --host/--data-dir would be silently ignored). Unauthenticated TCP
+  console, same ``@@PROMPT@@``
   framing, operational ``user@host>``, ``configure`` -> ``[edit]``
   ``user@host#``, candidate ``set``/``delete`` + ``commit``
   (``commit complete``), ``show configuration | display set``,
@@ -70,23 +74,30 @@ ERROR_PATTERNS = [
 # ---------------------------------------------------------------- intent
 
 BASE_INTENT = {
+    # Realizable on all three drones (source-verified): hostname,
+    # physical routed interface description + IPv4 + no shutdown,
+    # static route. VLAN/SVI/access intent was NOT realizable on the
+    # router-persona EOS/IOS-XE drones (no vlan global command, SVI
+    # rejected) — rerun 96bd829 partial/divergent; see M5A-DRONES.md.
     "intent_version": "1.0",
     "metadata": {"name": "m5a-drone-convergence"},
     "target": {"vendor": "cisco", "os_family": "ios-xe"},
     "scope": {"resources": [
         {"resource_id": "system", "mode": "merged"},
         {"resource_id": "interfaces.uplink1", "mode": "merged"},
-        {"resource_id": "vlans.100", "mode": "merged"},
-        {"resource_id": "interfaces.svi100", "mode": "merged"},
+        {"resource_id": "static_routes.lab-net", "mode": "merged"},
     ]},
     "system": {"hostname": "m5a-sw-01"},
     "interfaces": [
-        {"id": "uplink1", "native_name": "GigabitEthernet0/1",
-         "type": "physical", "mode": "access", "access_vlan": 100},
-        {"id": "svi100", "native_name": "Vlan100", "type": "svi",
-         "mode": "routed", "ipv4_addresses": ["10.0.100.1/24"]},
+        {"id": "uplink1", "native_name": "GigabitEthernet0/0/0",
+         "type": "physical", "mode": "routed",
+         "description": "m5a-uplink", "enabled": True,
+         "ipv4_addresses": ["10.0.100.1/24"]},
     ],
-    "vlans": [{"id": 100, "name": "users", "svi_interface_id": "svi100"}],
+    "static_routes": [
+        {"id": "lab-net", "prefix": "198.51.100.0/24",
+         "next_hop": "10.0.100.254"},
+    ],
 }
 
 VENDORS = {
@@ -98,7 +109,7 @@ VENDORS = {
                 "--hostname", "m5a-eos", "--ports", "eth1,eth2",
                 "--no-dataplane"],
         "target": {"vendor": "arista", "os_family": "eos"},
-        "native": {"uplink1": "Ethernet1", "svi100": "Vlan100"},
+        "native": {"uplink1": "Ethernet1"},
         "show": "show running-config",
         "kind": "cli",
     },
@@ -120,12 +131,14 @@ VENDORS = {
         # Console port, NOT the SSH --port 2227: mapping 2227 gives an
         # SSH banner with no @@PROMPT@@ framing (first M5a run failure).
         "container_port": 2200,
-        "cmd": ["--host", "0.0.0.0", "--port", "2227",
-                "--console-port", "2200", "--data-dir", "/data/junos",
+        # Entrypoint prepends --host/--data-dir /data/--registry-dir;
+        # parser is first-occurrence-wins, so do not duplicate them.
+        "cmd": ["--port", "2227", "--console-port", "2200",
                 "--ports", "eth1,eth2", "--no-dataplane"],
         "target": {"vendor": "juniper", "os_family": "junos",
                    "persona": "els"},
-        "native": {"uplink1": "ge-0/0/1", "svi100": "irb.100"},
+        # ge-0/0/0 = first --ports entry (eth1), positional mapping.
+        "native": {"uplink1": "ge-0/0/0"},
         "show": "show configuration | display set",
         "kind": "junos",
     },
@@ -164,28 +177,42 @@ class DroneCli:
     """Socket client for @@PROMPT@@-framed drone consoles."""
 
     def __init__(self, host: str, port: int, timeout: float = 10.0,
-                 sock=None):
+                 sock=None, sock_factory=None):
         self.host, self.port, self.timeout = host, port, timeout
         self.sock = sock
+        self._sock_factory = sock_factory or (
+            lambda h, p, t: socket.create_connection((h, p), timeout=t))
+        self.connect_attempts = 0
         self._buf = b""
         self.banner = ""
         self.prompt = ""
 
     def connect(self, retries: int = 30, delay: float = 1.0) -> str:
+        # Retry CliError as well as OSError: docker's published port
+        # accepts then closes/reset while the container is still
+        # starting, which surfaces as "closed connection" (Junos
+        # rerun 96bd829: stage=connect unknown, no retry happened
+        # because only OSError was caught). Fresh socket + cleared
+        # buffer per attempt, backoff capped at 3s.
         last = None
-        for _ in range(retries):
+        wait = delay
+        for attempt in range(retries):
+            self.connect_attempts = attempt + 1
             try:
                 if self.sock is None:
-                    self.sock = socket.create_connection(
-                        (self.host, self.port), timeout=self.timeout)
+                    self.sock = self._sock_factory(
+                        self.host, self.port, self.timeout)
                 self.banner = self._read_until_prompt()
                 return self.banner
-            except OSError as exc:  # container still starting
+            except (OSError, CliError) as exc:
                 last = exc
-                self.sock = None
-                time.sleep(delay)
+                self.close()
+                self._buf = b""
+                if attempt + 1 < retries:
+                    time.sleep(wait)
+                    wait = min(wait * 1.5, 3.0)
         raise CliError(f"cannot connect to drone CLI {self.host}:"
-                       f"{self.port}: {last}")
+                       f"{self.port} after {retries} attempts: {last}")
 
     def _read_until_prompt(self) -> str:
         deadline = time.monotonic() + self.timeout
@@ -357,6 +384,16 @@ class DockerRunner:
                         image], timeout=30)
         return r["stdout"].strip() if r["returncode"] == 0 else "unknown"
 
+    def inspect_state(self, name: str) -> dict:
+        r = self._call(["docker", "inspect", "-f",
+                        "{{json .State}}", name], timeout=30)
+        if r["returncode"] != 0:
+            return {"error": (r["stderr"] or r["stdout"]).strip()}
+        try:
+            return json.loads(r["stdout"])
+        except ValueError:
+            return {"raw": r["stdout"].strip()}
+
     def logs(self, name: str) -> str:
         r = self._call(["docker", "logs", "--tail", "50", name],
                        timeout=30)
@@ -368,14 +405,31 @@ class DockerRunner:
 
 # ----------------------------------------------------------------- vendor
 
+VERIFIED_STATES = ("applied-verified",
+                   "applied-verified-with-unknown-preserved")
+
+
 def classify(apply_result: dict, diff) -> str:
+    """Managed merge/removal empty is the convergence criterion.
+
+    Library ``diff.is_empty`` is already True for
+    partial_unknown_sections when merge+removal are empty: unknown
+    drone-default sections/lines were preserved untouched, reported
+    separately, and do not block convergence — but the state name
+    stays distinct so evidence never implies the whole read-back was
+    understood. Apply errors or non-empty managed diff never verify.
+    """
     if diff is None or diff.status.value == "unknown":
         return "unknown"
     if apply_result["error_lines"]:
         return "partial" if not diff.is_empty else "divergent"
     if apply_result.get("committed") is False:
         return "rejected"
-    return "applied-verified" if diff.is_empty else "divergent"
+    if not diff.is_empty:
+        return "divergent"
+    if diff.unknown_sections or diff.unknown_lines:
+        return "applied-verified-with-unknown-preserved"
+    return "applied-verified"
 
 
 def run_vendor(vendor: str, docker: DockerRunner | None = None,
@@ -439,6 +493,8 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
             evidence["stage"] = "connect"
             cli = (cli_factory or DroneCli)("127.0.0.1", host_port)
             evidence["banner"] = cli.connect()
+            evidence["connect_attempts"] = getattr(
+                cli, "connect_attempts", None)
             baseline = capture("baseline")
             evidence["baseline"] = baseline
             evidence["baseline_hash"] = base_config_hash(
@@ -490,6 +546,10 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                 "unknown_sections": diff.unknown_sections,
                 "unknown_lines": diff.unknown_lines,
                 "preserved_unmanaged": diff.preserved_unmanaged,
+                "managed_empty": not diff.merge_lines
+                and not diff.removal_lines,
+                "unknown_preserved": bool(
+                    diff.unknown_sections or diff.unknown_lines),
                 "is_empty": diff.is_empty}
             evidence["state"] = classify(apply_result, diff)
 
@@ -528,6 +588,10 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
             evidence["error"] = f"{type(exc).__name__}: {exc}"
             try:
                 evidence["container_logs"] = docker.logs(name)
+            except Exception:
+                pass
+            try:
+                evidence["container_state"] = docker.inspect_state(name)
             except Exception:
                 pass
         finally:
@@ -582,7 +646,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{vendor}: state={ev['state']} label={LABEL} "
               f"diff_empty={ev.get('diff', {}).get('is_empty')} "
               f"evidence={ev.get('evidence_path')}")
-        if ev["state"] != "applied-verified":
+        if ev["state"] not in VERIFIED_STATES:
             rc = 1
     return rc
 

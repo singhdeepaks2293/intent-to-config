@@ -71,11 +71,26 @@ def test_cli_apply_lines_never_inserts_blind_exit():
 
 
 def test_intent_per_vendor_native_names_and_render():
+    # Realizable shared intent only: hostname + routed physical IPv4
+    # + description + static route. No VLAN/SVI/access (router drones
+    # reject those; rerun 96bd829 partial).
+    natives = {"eos": "Ethernet1", "iosxe": "GigabitEthernet0/0/0",
+               "junos": "ge-0/0/0"}
     for vendor, cfg in m5a.VENDORS.items():
         intent = m5a.intent_for(vendor)
+        assert intent["interfaces"][0]["native_name"] == natives[vendor]
+        assert "vlans" not in intent
         result = m5a.compile_intent(intent, plugin_name=cfg["plugin"])
-        assert "100" in result.payload
         assert "m5a-sw-01" in result.payload
+        assert "10.0.100.1" in result.payload
+        assert "m5a-uplink" in result.payload
+        assert "198.51.100.0" in result.payload
+        assert "vlan" not in result.payload.lower()
+        # Own render diffs empty managed scope for every vendor.
+        diff = m5a.diff_intent(intent, result.payload,
+                               plugin_name=cfg["plugin"])
+        assert diff.is_empty and not diff.merge_lines
+        assert not diff.removal_lines
 
 
 class FakeDocker(m5a.DockerRunner):
@@ -93,6 +108,9 @@ class FakeDocker(m5a.DockerRunner):
 
     def logs(self, name):
         return "fake logs"
+
+    def inspect_state(self, name):
+        return {"Status": "exited", "ExitCode": 1}
 
     def stop(self, name):
         self.calls.append(("stop", name))
@@ -136,7 +154,7 @@ class FakeCli:
             return self.baseline
         if "m5a-sw-01" in line:
             self.phase = "applied"
-        if line.startswith(("no vlan", "delete vlans")):
+        if line.startswith(("no ip route", "delete routing-options")):
             self.phase = "removed"
         if line == "commit":
             return "commit complete"
@@ -243,10 +261,9 @@ def test_apply_never_exits_from_config_or_exec_modes():
     assert cli.exits_from and set(cli.exits_from) == {"config-if"}
     assert cli.commands[-1] == "end"
     assert "hostname m5a-sw-01" in cli.commands
+    assert "ip address 10.0.100.1/24" in cli.commands
     assert cli.mode == "priv"
-    # vlan errors recorded honestly, not hidden.
-    assert any("vlan 100" == r["command"]
-               for r in result["error_lines"])
+    assert result["error_lines"] == []
 
 
 def test_apply_records_lines_incrementally_on_close():
@@ -298,3 +315,61 @@ def test_junos_maps_console_port_not_ssh_port():
     cfg = m5a.VENDORS["junos"]
     assert cfg["container_port"] == 2200
     assert cfg["cmd"][cfg["cmd"].index("--console-port") + 1] == "2200"
+    # Entrypoint prepends --host/--data-dir/--registry-dir and the
+    # binary parser is first-occurrence-wins: harness must not
+    # duplicate them (its /data/junos was silently ignored).
+    assert "--host" not in cfg["cmd"]
+    assert "--data-dir" not in cfg["cmd"]
+    assert "--registry-dir" not in cfg["cmd"]
+
+
+def test_connect_retries_closed_connection_with_fresh_socket():
+    # Docker published port accepts then closes while container
+    # starts: CliError, not OSError. Must retry (Junos 96bd829).
+    made = []
+
+    def factory(host, port, timeout):
+        sock = FakeSocket(
+            [b""] if not made else [b"banner\n@@PROMPT@@ admin@jun>\n"])
+        made.append(sock)
+        return sock
+
+    cli = m5a.DroneCli("127.0.0.1", 1, sock_factory=factory)
+    assert cli.connect(retries=3, delay=0.01) == "banner"
+    assert cli.connect_attempts == 2
+    assert made[0].closed is True
+
+
+def test_classify_unknown_preserved_is_distinct_verified():
+    class Diff:
+        class status:
+            value = "partial_unknown_sections"
+        merge_lines = []
+        removal_lines = []
+        unknown_sections = ["transceiver qsfp default-mode 4x10G"]
+        unknown_lines = []
+        is_empty = True
+
+    ok = {"error_lines": [], "committed": None}
+    assert m5a.classify(ok, Diff()) == \
+        "applied-verified-with-unknown-preserved"
+    # Apply errors never verify, even with empty managed diff.
+    bad = {"error_lines": [{"command": "x"}], "committed": None}
+    assert m5a.classify(bad, Diff()) == "divergent"
+
+
+def test_connect_failure_evidence_has_logs_and_state(tmp_path):
+    class DeadCli:
+        def connect(self):
+            raise m5a.CliError("cannot connect after 30 attempts")
+
+        def close(self):
+            pass
+
+    ev = m5a.run_vendor("junos", docker=FakeDocker(),
+                        cli_factory=lambda h, p: DeadCli(),
+                        evidence_dir=tmp_path)
+    assert ev["state"] == "unknown"
+    assert ev["failed_stage"] == "connect"
+    assert ev["container_logs"] == "fake logs"
+    assert ev["container_state"]["Status"] == "exited"

@@ -33,15 +33,30 @@ M5b on real images/hardware. Never cite M5a evidence as device proof.
    `show configuration | display set`. Junos host port maps the
    **console** container port 2200 (`--console-port`), never the SSH
    `--port 2227` (SSH banner has no `@@PROMPT@@` framing).
-3. Shared intent: hostname + VLAN 100 `users` + SVI `10.0.100.1/24` +
-   access interface in VLAN 100 (native names per vendor:
-   `GigabitEthernet0/1`+`Vlan100`, `Ethernet1`+`Vlan100`,
-   `ge-0/0/1`+`irb.100`).
+3. Shared intent (realizable domains only, source-verified against
+   drone CLI tables): hostname `m5a-sw-01` + physical routed
+   interface (description `m5a-uplink`, IPv4 `10.0.100.1/24`,
+   enabled/no shutdown) + static route `198.51.100.0/24` via
+   `10.0.100.254`. Native names: `GigabitEthernet0/0/0` (IOS-XE
+   drone default), `Ethernet1`, `ge-0/0/0` (first `--ports` entry,
+   positional). EOS renders `ip address 10.0.100.1/24`, IOS-XE
+   `ip address 10.0.100.1 255.255.255.0`, Junos
+   `set interfaces ge-0/0/0 unit 0 family inet address 10.0.100.1/24`;
+   all three drones accept hostname/description/no shutdown/static
+   route per their command tables. Scope: `system`,
+   `interfaces.uplink1`, `static_routes.lab-net`, all merged.
 4. Baseline hash + read-back hash via library `base_config_hash`
    (`baseline-hash/1`); managed-scope `diff_intent` on the read-back.
-5. State: `applied-verified` (no CLI errors, empty diff) /
+5. State: `applied-verified` (no CLI errors, managed merge+removal
+   empty) / `applied-verified-with-unknown-preserved` (same, but
+   drone-default unknown sections/lines were preserved untouched and
+   reported separately — library `is_empty` already means managed
+   merge+removal empty under `partial_unknown_sections`; the distinct
+   name avoids implying the whole read-back was understood) /
    `divergent` / `partial` / `rejected` / `unknown` (incl. unknown
-   baseline — never treated as greenfield).
+   baseline — never treated as greenfield). Apply errors never
+   verify. Evidence diff carries `managed_empty` +
+   `unknown_preserved` alongside unknown lists.
 6. Remove attempt (generated inverse — **not** baseline restoration),
    post-remove capture + hash, `remove_restored_baseline` boolean.
 7. Teardown (`docker rm -f`) always, even on failure.
@@ -103,7 +118,8 @@ python3 -m venv .venv && .venv/bin/pip install -e .
 cat lab/evidence/m5a-eos.json
 ```
 
-Exit code 0 only if every requested vendor is `applied-verified`.
+Exit code 0 only if every requested vendor is `applied-verified` or
+`applied-verified-with-unknown-preserved`.
 Images expected: `networksandbox-router-eos:latest`,
 `networksandbox-router-iosxe:latest`,
 `networksandbox-drones-junos:latest`. No credentials are used or
@@ -124,3 +140,45 @@ to any protocol finding from a run.
 
 Fake socket (framing/timeout) + fake docker/CLI (state machine,
 divergence honesty, teardown-on-failure, evidence shape).
+
+## Rerun 96bd829 (2026-12-16) — findings + iteration
+
+EOS `partial`, IOS-XE `partial`: apply completed and read-back/diff
+ran (prompt-driven exit fix held), but VLAN/SVI/switchport-access
+intent was not realized on the router-persona drones and managed
+diff stayed non-empty; drone-default feature/interface lines also
+surfaced as unknown sections. Junos `unknown` at stage `connect`:
+`CliError: drone CLI closed connection`, no banner/baseline.
+
+Root causes + fixes:
+
+1. **Intent not realizable** — replaced VLAN/SVI/access with the
+   hostname + routed-interface + static-route intent above. This is
+   a harness/profile choice, not a library change; VLAN/SVI compiler
+   output remains golden-tested and M5b (real images) is where it
+   gets device-verified.
+2. **Junos connect** — `DroneCli.connect` retried only `OSError`;
+   Docker's published port accepts then closes while the container
+   starts, surfacing as `CliError: closed connection` with no retry.
+   Connect now retries both, fresh socket + cleared buffer per
+   attempt, backoff capped at 3s, `connect_attempts` in evidence.
+   Also: the Junos entrypoint prepends `--host 0.0.0.0 --data-dir
+   /data --registry-dir /lab-state` and the binary parser is
+   first-occurrence-wins, so the harness's old `--host`/`--data-dir
+   /data/junos` were silently ignored; harness now passes only
+   `--port 2227 --console-port 2200 --ports eth1,eth2
+   --no-dataplane` (data dir = `/data` volume). Connect/other
+   failures now record `container_logs` **and** `container_state`
+   (`docker inspect .State`) in evidence.
+3. **Unknown-preserved criterion** — convergence is managed
+   merge+removal empty with no apply errors; unknown drone defaults
+   alone yield the distinct
+   `applied-verified-with-unknown-preserved` state (library
+   semantics unchanged, not weakened).
+
+Expected next rerun (simulated drone-default read-backs diffed
+locally): EOS/IOS-XE `applied-verified-with-unknown-preserved`
+(default interface/feature lines unknown, managed diff empty),
+Junos `applied-verified` if connect succeeds after retry. Any
+apply error or non-empty managed diff still reports
+partial/divergent honestly.
