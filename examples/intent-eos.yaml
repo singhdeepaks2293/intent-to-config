@@ -1,0 +1,46 @@
+# Same semantics as intent-eos.yaml / intent-junos.yaml.
+# Only `target` (which vendor/OS/persona renders this) and each
+# interface's `native_name` (vendor spelling) change per vendor.
+# Logical ids (uplink1, svi100) stay identical.
+intent_version: "1.0"
+metadata: {name: branch-sw-01-eos}
+target:
+  vendor: arista
+  os_family: eos
+  version_range: ">=4.28"
+  platform_profile: 7050x
+  persona: switch
+scope:
+  resources:
+    - {resource_id: system, mode: merged}
+    - {resource_id: interfaces.uplink1, mode: merged,
+       field_semantics: {allowed_vlans: replace}}
+    - {resource_id: vlans.100, mode: merged}
+    - {resource_id: interfaces.svi100, mode: merged}
+    - {resource_id: vrfs.tenant-a, mode: merged}
+    - {resource_id: static_routes.tenant-default, mode: merged}
+system:
+  hostname: branch-sw-01
+interfaces:
+  # Trunk uplink: physical port to the next switch. allowed_vlans =
+  # VLANs carried through this port. No IP address on a trunk.
+  - id: uplink1
+    native_name: Ethernet1
+    type: physical
+    mode: trunk
+    allowed_vlans: [100]
+  # SVI: virtual routed interface INSIDE vlan 100 (the gateway).
+  # It does not "allow" VLANs; vlans[].svi_interface_id binds it.
+  - id: svi100
+    native_name: Vlan100                # EOS: Vlan100, Junos: irb.100
+    type: svi
+    mode: routed
+    vrf_id: tenant-a
+    ipv4_addresses: ["10.0.100.1/24"]
+vlans:
+  - {id: 100, name: users, svi_interface_id: svi100}
+vrfs:
+  - {id: tenant-a, name: TENANT-A, route_distinguisher: "65000:100"}
+static_routes:
+  - {id: tenant-default, prefix: 0.0.0.0/0, next_hop: 10.0.100.254,
+     vrf_id: tenant-a}

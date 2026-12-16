@@ -1,13 +1,19 @@
-# Example P1 intent (M0 contract demo — validates, does not render yet).
+# Example P1 intent. Per-vendor minimal versions: intent-iosxe.yaml,
+# intent-eos.yaml, intent-junos.yaml (same semantics).
 intent_version: "1.0"
 metadata:
   name: branch-switch-01
   description: Example intent for contract validation
+# target = WHICH vendor renders this intent. Change vendor/os_family/
+# persona + interface native_name spellings to retarget (EOS: arista/eos,
+# Ethernet1/Vlan100; Junos: juniper/junos persona els, ge-0/0/1/irb.100).
+# Logical interface ids (uplink1, svi100) never change.
 target:
   vendor: cisco
   os_family: ios-xe
   version_range: ">=17.9"
   platform_profile: catalyst-9300
+  persona: switch
 scope:
   resources:
     - resource_id: system
@@ -43,6 +49,8 @@ interfaces:
     mode: routed
     ipv4_addresses: ["192.168.10.2/24"]
     vrf_id: mgmt-vrf
+  # Trunk uplink (physical port): allowed_vlans = VLANs carried
+  # through it. A trunk/access port never carries an IP address.
   - id: uplink1
     native_name: GigabitEthernet1/0/1
     type: physical
@@ -52,6 +60,8 @@ interfaces:
     mtu:
       value: 9216
       kind: l2_frame
+  # SVI (virtual gateway inside one VLAN): routed + IP. It does not
+  # allow VLANs; vlans[].svi_interface_id below binds it to vlan 100.
   - id: svi100
     native_name: Vlan100
     type: svi

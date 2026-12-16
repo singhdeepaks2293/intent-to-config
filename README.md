@@ -81,6 +81,34 @@ vendors; outside-subset baseline sections are listed UNKNOWN/partial,
 never guessed). **Nothing is device-verified** — a successful
 render means golden-tested output, not that a device accepts it.
 
+## Example: which vendor, trunk vs SVI
+
+`target` says which vendor renders the intent; only `target` and each
+interface's `native_name` spelling change per vendor (logical ids stay):
+
+```yaml
+target: {vendor: cisco, os_family: ios-xe, persona: switch}  # arista/eos, juniper/junos+els
+interfaces:
+  - id: uplink1            # trunk: physical port, carries VLANs, no IP
+    native_name: GigabitEthernet1/0/1   # EOS Ethernet1, Junos ge-0/0/1
+    type: physical
+    mode: trunk
+    allowed_vlans: [100]
+  - id: svi100             # SVI: routed gateway inside vlan 100
+    native_name: Vlan100   # EOS Vlan100, Junos irb.100
+    type: svi
+    mode: routed
+    ipv4_addresses: ["10.0.100.1/24"]
+vlans:
+  - {id: 100, name: users, svi_interface_id: svi100}  # SVI binding
+```
+
+Trunk *allows* VLANs through; SVI *routes* one VLAN. Mixing fields
+(`allowed_vlans` on an SVI, IP on a trunk, `access_vlan` on a trunk)
+is a loud validation error, never silently dropped. Runnable copies:
+`examples/intent-iosxe.yaml`, `examples/intent-eos.yaml`,
+`examples/intent-junos.yaml`.
+
 ## Quick start (local dev)
 
 ```bash

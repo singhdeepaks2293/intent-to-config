@@ -304,6 +304,56 @@ class Interface(StrictModel):
     def _v6(cls, values: list[str]) -> list[str]:
         return _valid_cidrs(values, 6)
 
+    @model_validator(mode="after")
+    def _mode_fields_consistent(self) -> "Interface":
+        """Trunk/access/routed fields are mutually exclusive, loudly.
+
+        ``allowed_vlans``/``native_vlan`` belong to a trunk uplink
+        (physical/LAG port carrying VLANs between switches);
+        ``access_vlan`` to an access port; an SVI routes one VLAN and
+        binds via ``vlans[].svi_interface_id`` — it never carries
+        trunk/access fields. IP addresses belong to routed interfaces.
+        """
+        l2_types = (InterfaceType.PHYSICAL, InterfaceType.LAG)
+        if self.allowed_vlans or self.native_vlan is not None:
+            if self.mode is not InterfaceMode.TRUNK:
+                raise ValueError(
+                    "conflicting_fields: allowed_vlans/native_vlan are "
+                    "trunk fields; set mode: trunk on the uplink "
+                    "interface (an SVI binds via "
+                    "vlans[].svi_interface_id, it does not allow VLANs)")
+            if self.type not in l2_types:
+                raise ValueError(
+                    "conflicting_fields: trunk allowed_vlans/native_vlan "
+                    f"only on physical/lag interfaces, not {self.type.value}")
+        if self.access_vlan is not None:
+            if self.mode is not InterfaceMode.ACCESS:
+                raise ValueError(
+                    "conflicting_fields: access_vlan is an access-port "
+                    "field; set mode: access (trunk uses allowed_vlans)")
+            if self.type not in l2_types:
+                raise ValueError(
+                    "conflicting_fields: access_vlan only on "
+                    f"physical/lag interfaces, not {self.type.value}")
+        if self.mode in (InterfaceMode.TRUNK, InterfaceMode.ACCESS):
+            if self.type not in l2_types:
+                raise ValueError(
+                    f"conflicting_fields: mode {self.mode.value} only on "
+                    f"physical/lag interfaces, not {self.type.value} "
+                    "(SVI/management/loopback are routed)")
+            if self.ipv4_addresses or self.ipv6_addresses:
+                raise ValueError(
+                    f"conflicting_fields: {self.mode.value} interface "
+                    "cannot carry ipv4/ipv6 addresses; addresses belong "
+                    "on a routed interface or the SVI "
+                    "(vlans[].svi_interface_id)")
+        if self.type is InterfaceType.SVI and self.mode not in (
+                None, InterfaceMode.ROUTED):
+            raise ValueError(
+                "conflicting_fields: svi interface mode must be routed "
+                "(or omitted); trunk/access belong to the physical uplink")
+        return self
+
 
 class Vlan(StrictModel):
     id: int = Field(ge=1, le=4094)
