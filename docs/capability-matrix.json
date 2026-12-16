@@ -319,7 +319,7 @@
           ],
           "feature": "interfaces",
           "non_diffable_fields": [],
-          "notes": null,
+          "notes": "persona=router: ip routing and no switchport are platform defaults not shown in running-config, so not emitted; switch/unset persona emits both",
           "state": "generated"
         },
         {

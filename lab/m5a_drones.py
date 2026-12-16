@@ -124,7 +124,13 @@ VENDORS = {
         "cmd": ["daemon", "--tcp", "2200", "--config", "/data/startup-config",
                 "--hostname", "m5a-iosxe", "--ports", "eth1,eth2",
                 "--no-dataplane"],
-        "target": None,
+        # Drone is a router persona: ip routing / no switchport are
+        # defaults it accepts but never shows in running-config
+        # (rerun 7b3f3df IOS-XE divergent, managed merge exactly
+        # those lines). persona=router makes the renderer declare
+        # the same defaults; diff is not weakened.
+        "target": {"vendor": "cisco", "os_family": "ios-xe",
+                   "persona": "router"},
         "native": {"uplink1": "GigabitEthernet0/0"},
         "show": "show running-config",
         "kind": "cli",
@@ -500,6 +506,7 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
         "intent": intent,
         "state": "unknown",
         "remove_state": "not-attempted",
+        "remove_error_lines": [],
         "stage": "docker-start",
     }
     capture_proc = None
@@ -628,6 +635,14 @@ def run_vendor(vendor: str, docker: DockerRunner | None = None,
                 evidence["post_remove_hash"] is not None
                 and evidence["post_remove_hash"]
                 == evidence["baseline_hash"])
+            # Top-level summary so a failed remove names its lines
+            # without digging through remove_apply.lines (EOS/IOS
+            # rerun: `default interface ...` is valid real-device
+            # CLI the drone does not implement).
+            evidence["remove_error_lines"] = [
+                {"command": r["command"], "errors": r["errors"],
+                 "output": r["output"]}
+                for r in evidence["remove_apply"].get("error_lines", [])]
             evidence["remove_state"] = classify_remove(
                 evidence["remove_apply"],
                 evidence["remove_restored_baseline"])

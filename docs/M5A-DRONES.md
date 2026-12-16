@@ -228,3 +228,55 @@ Expected next rerun: EOS/Junos
 `applied-verified-with-unknown-preserved`, IOS-XE verified or
 verified-with-unknown-preserved, each with its own `remove_state`.
 Label remains emulator-verified only, never vendor device-verified.
+
+## Rerun 7b3f3df (2026-12-16) — findings + iteration
+
+EOS `applied-verified-with-unknown-preserved`, remove `remove-failed`.
+Junos same apply state, remove `remove-applied-baseline-not-restored`.
+IOS-XE `divergent`, managed merge exactly
+`['ip routing', 'interface GigabitEthernet0/0', ' no switchport']`.
+
+1. **IOS-XE default lines** — the drone is a router persona: source
+   (`router-core/src/config.rs`) emits `ip routing` only for the EOS
+   flavour and `no switchport` only for EOS interfaces; IOS flavour
+   shows `switchport mode access` when switchport, nothing when
+   routed. That matches real IOS router defaults (routing on,
+   routed port; both lines accepted, neither shown), while on a
+   Catalyst switch persona absence means routing off / switchport.
+   Fix is persona semantics in the renderer, not diff leniency:
+   `target.persona="router"` (now set by the harness for IOS-XE)
+   suppresses both default lines in the render, so managed diff
+   compares exactly what the persona declares; switch/unset persona
+   still emits and requires both (pinned by test, goldens
+   unchanged). IPv6 `ipv6 unicast-routing` is not a router default
+   and is still emitted. Merged-scope caveat unchanged: a read-back
+   still carrying `switchport mode access` on the managed interface
+   is preserved, not removed — contradiction removal is
+   replaced/deleted scope, not merged.
+2. **Remove EOS/IOS-XE** — payload is `no hostname ...`,
+   `no ip route ...`, `default interface <native>`, then
+   `interface <native>` + `shutdown`. `default interface` is valid
+   real EOS/IOS-XE CLI and the whole-resource remove semantic
+   (ADR 0002); the drone global command table has no `default`
+   command, so that line errors and description/IP/switchport state
+   survive (only shutdown lands). Downgrading library remove to
+   explicit field negations to please the drone would weaken
+   real-device whole-resource semantics, so it stays; state remains
+   honest `remove-failed`, and evidence now carries top-level
+   `remove_error_lines` (`{command, errors, output}`) naming the
+   failing lines. Expected next rerun: EOS/IOS-XE remove still
+   `remove-failed` with `default interface ...` named, unless the
+   drone implements it.
+3. **Junos remove** — `delete system host-name`, `delete
+   routing-options static route ...`, `delete interfaces ge-0/0/0
+   unit 0`, `set interfaces ge-0/0/0 disable` all apply, but the
+   interface-level `description` is not deleted and `disable`
+   differs from the baseline enabled state, so baseline hash is
+   not restored: `remove-applied-baseline-not-restored` is the
+   correct honest state (generated inverse != baseline restore).
+
+Expected next rerun: all three
+`applied-verified-with-unknown-preserved` (IOS-XE managed diff empty
+under persona=router), EOS/IOS-XE `remove-failed` with named lines,
+Junos `remove-applied-baseline-not-restored`. Label remains
+emulator-verified only, never vendor device-verified.

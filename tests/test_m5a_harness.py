@@ -464,3 +464,61 @@ def test_post_remove_failure_preserves_apply_state(tmp_path):
     assert ev["state"] == "applied-verified"
     assert ev["remove_state"] == "remove-unknown"
     assert ev["failed_stage"] == "post-remove"
+
+
+def test_iosxe_router_persona_default_lines_not_required():
+    # Rerun 7b3f3df: IOS-XE drone (router persona) accepts but never
+    # shows `ip routing` / `no switchport`; managed merge was exactly
+    # those lines. persona=router declares the platform defaults in
+    # the render; diff itself is unchanged (no silent line ignoring).
+    intent = m5a.intent_for("iosxe")
+    assert intent["target"]["persona"] == "router"
+    payload = m5a.compile_intent(
+        intent, plugin_name="cisco-iosxe").payload
+    assert "ip routing" not in payload
+    assert "no switchport" not in payload
+    assert "ip address 10.0.100.1 255.255.255.0" in payload
+    readback = (
+        "hostname m5a-sw-01\n!\n"
+        "interface GigabitEthernet0/0\n"
+        " description m5a-uplink\n"
+        " ip address 10.0.100.1 255.255.255.0\n"
+        " no shutdown\n!\n"
+        "interface GigabitEthernet0/1\n no ip address\n shutdown\n!\n"
+        "ip route 198.51.100.0 255.255.255.0 10.0.100.254\n")
+    diff = m5a.diff_intent(intent, readback, plugin_name="cisco-iosxe")
+    assert diff.merge_lines == [] and diff.removal_lines == []
+    # Switch/unset persona: absence means routing off / switchport,
+    # so both lines are still required (diff not weakened).
+    switch = m5a.copy.deepcopy(intent)
+    del switch["target"]["persona"]
+    payload = m5a.compile_intent(
+        switch, plugin_name="cisco-iosxe").payload
+    assert "ip routing" in payload and "no switchport" in payload
+    diff = m5a.diff_intent(switch, readback, plugin_name="cisco-iosxe")
+    assert diff.merge_lines == [
+        "ip routing", "interface GigabitEthernet0/0", " no switchport"]
+
+
+def test_remove_error_lines_named_in_evidence(tmp_path):
+    # EOS/IOS remove-failed: `default interface ...` is valid
+    # real-device CLI the drone does not implement. Evidence must
+    # name the failing remove lines at top level.
+    class DefaultRejects(FakeCli):
+        def cmd(self, line):
+            out = super().cmd(line)
+            if line.startswith("default interface"):
+                return "% Invalid input detected"
+            return out
+
+    ev = m5a.run_vendor(
+        "eos", docker=FakeDocker(),
+        cli_factory=lambda h, p: DefaultRejects("eos"),
+        evidence_dir=tmp_path)
+    assert ev["state"] == "applied-verified"
+    assert ev["remove_state"] == "remove-failed"
+    assert [r["command"] for r in ev["remove_error_lines"]] == [
+        "default interface Ethernet1"]
+    saved = json.loads((tmp_path / "m5a-eos.json").read_text())
+    assert saved["remove_error_lines"][0]["command"] == \
+        "default interface Ethernet1"

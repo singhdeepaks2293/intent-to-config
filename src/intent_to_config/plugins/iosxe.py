@@ -72,7 +72,10 @@ class IosXePlugin:
                          notes="skeleton: new-model + login/exec methods only"),
                 _feature("system.snmp",
                          non_diffable_fields=["system.snmp_community_ref"]),
-                _feature("interfaces"),
+                _feature("interfaces", notes="persona=router: ip routing "
+                         "and no switchport are platform defaults not "
+                         "shown in running-config, so not emitted; "
+                         "switch/unset persona emits both"),
                 _feature("interfaces.trunk"),
                 _feature("interfaces.storm_control"),
                 _feature("vlans"),
@@ -298,6 +301,18 @@ class IosXePlugin:
                 needs_ip_routing = True
         if doc.static_routes:
             needs_ip_routing = True
+        # Persona default-line equivalence (M5a finding): on a router
+        # persona, IPv4 routing is the platform default and
+        # `ip routing` is accepted but NOT shown in running-config;
+        # emitting it makes managed diff perpetually non-empty
+        # against a converged read-back. On switch persona (default,
+        # persona unset) absence means routing disabled, so the line
+        # is required and still emitted. This is renderer-side
+        # persona semantics, not diff ignoring lines: diff compares
+        # exactly what the persona render declares. IPv6
+        # unicast-routing is not a router default; still emitted.
+        if (doc.target.persona or "").lower() == "router":
+            needs_ip_routing = False
         if needs_ip_routing or needs_ipv6_routing:
             program.add(Operation(
                 kind="routing.global", resource_id="routing",
@@ -547,6 +562,12 @@ class IosXePlugin:
                 "native_name": native, "type": iface.type.value,
                 "replaced": replaced, "description": iface.description,
                 "mode": iface.mode.value if iface.mode else None,
+                # Router persona: routed physical port is the default;
+                # `no switchport` is not shown in running-config (see
+                # routing.global persona note). Switch/unset persona
+                # still emits it, where absence means switchport.
+                "router_persona":
+                    (doc.target.persona or "").lower() == "router",
                 "access_vlan": iface.access_vlan,
                 "allowed_vlans": iface.allowed_vlans,
                 "allowed_mode": allowed_mode,
@@ -900,7 +921,8 @@ def _b_interface(p: dict) -> list[str]:
                             f"{add}{_vlan_list(p['allowed_vlans'])}")
         if p["native_vlan"]:
             children.append(f"switchport trunk native vlan {p['native_vlan']}")
-    elif p["mode"] == "routed" and p["type"] in ("physical", "management"):
+    elif p["mode"] == "routed" and p["type"] in ("physical", "management") \
+            and not p.get("router_persona"):
         children.append("no switchport")
     if p["encapsulation_vlan"]:
         children.append(f"encapsulation dot1Q {p['encapsulation_vlan']}")
