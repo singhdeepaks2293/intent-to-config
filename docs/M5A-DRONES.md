@@ -280,3 +280,9 @@ Expected next rerun: all three
 under persona=router), EOS/IOS-XE `remove-failed` with named lines,
 Junos `remove-applied-baseline-not-restored`. Label remains
 emulator-verified only, never vendor device-verified.
+
+## Final rerun 94ecfb5 (2026-12-16)
+All three: applied-verified-with-unknown-preserved, managed diff empty,
+harness exit 0. EOS/IOS-XE remove-failed only on `default interface`
+(drone lacks command; valid real-device), Junos
+remove-applied-baseline-not-restored. Label emulator-verified only.
