@@ -106,7 +106,7 @@ print(result.plan.provenance.renderer_version)   # pin this in production
 - `docs/M4-API.md` — API service guide: run, curl, auth, limits, TLS,
   `base_config_hash` return semantics
 - `docs/M4-DOCKER-VERIFY.md` — build/run/parity smoke on a Docker host
-  (image not built in dev env; Dockerfile/compose static-tested)
+  (image built+run verified 2026-12-16 on Docker host: healthy, parity smoke, non-root, read-only root; host port override used where 8000 was busy)
 - `docs/M3-DIFF.md` — diff/baseline/remove/rollback guide, unknown≠empty rules
 - `docs/BASELINE-HASH.md` — `baseline-hash/1` contract: exact normalization,
   sensitivity classification (never log the hash), executor check

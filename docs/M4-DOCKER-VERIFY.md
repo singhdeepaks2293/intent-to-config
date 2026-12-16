@@ -1,7 +1,11 @@
 # M4 Docker verification (run on a Docker host)
 
-The dev environment for M4 had no Docker/Podman, so the image was
-**not** built there. `Dockerfile`/`compose.yaml` are covered by static
+Verified 2026-12-16 on a Docker host (Docker 29.9.2, Compose v5.8.0):
+image built, compose up healthy on loopback host port 18765
+(8000/18000 were busy, override used), health/ready/render/diff
+smoke passed, uid=10001 non-root, read-only root, /tmp writable,
+logs clean, teardown clean. The dev environment itself had no
+Docker/Podman. `Dockerfile`/`compose.yaml` are covered by static
 tests (`tests/test_m4_docker_static.py`: python-urllib healthcheck —
 slim has no curl/wget — `[api]` extra, `PYTHONDONTWRITEBYTECODE=1`,
 non-root user, `0.0.0.0` container bind, loopback-only host publish,
